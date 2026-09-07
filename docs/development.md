@@ -115,8 +115,11 @@ platform, but rename semantics genuinely differ; CI runs the Rust suite on all
 three.
 
 **Linux.** Preview rendering goes through WebKitGTK, which is a different engine
-from the WebView2 and WKWebView the other platforms use. The security suite runs
-on Linux in CI for that reason.
+from the WebView2 and WKWebView the other platforms use. The security suite does
+not exercise it: it runs in Chromium on Linux in CI, so what it proves is that
+the CSP, the sandbox attribute, and the sanitiser are right — not that a given
+embedded WebView enforces them. Verifying that needs a driver against a real
+build on each platform, which is not wired up yet.
 
 ## Conventions
 

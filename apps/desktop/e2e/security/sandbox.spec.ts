@@ -14,9 +14,11 @@ import { expect, test, type Page } from '@playwright/test';
  *    action, in a mode where it is allowed, must succeed. Without that, a typo
  *    in a fixture would look like airtight security.
  *
- * This suite runs against a Node harness for speed. The same behaviours are
- * exercised against the real `nbpreview` protocol through `tauri-driver` on
- * Linux CI; see docs/development.md.
+ * This suite runs against a Node harness that serves the generated documents
+ * with the same headers and iframe attributes the Rust handler produces, in
+ * Chromium. It is therefore a test of the policy, not of any particular
+ * embedded WebView: WebKitGTK, WebView2, and WKWebView are not exercised here.
+ * See docs/development.md.
  */
 
 const APP = 'http://localhost:1426';

@@ -26,7 +26,7 @@ globset = "0.4.19"
 # map writer, and with them `parcel_sourcemap` and its vulnerable `rkyv 0.7`
 # (RUSTSEC-2026-0235).
 lightningcss = { version = "1.0.0-alpha.72", default-features = false }
-lol_html = "2.7.0"
+lol_html = "3.0.1"
 notify = "8.2.0"
 notify-debouncer-full = "0.6.0"
 percent-encoding = "2.3.2"
@@ -49,7 +49,7 @@ walkdir = "2.5.0"
 [dev-dependencies]
 criterion = { version = "0.7.0", features = ["html_reports"] }
 insta = "1.48.0"
-lol_html = "2.7.0"
+lol_html = "3.0.1"
 proptest = "1.9.0"
 rusqlite = "0.40.2"
 tempfile = "3.27.0"

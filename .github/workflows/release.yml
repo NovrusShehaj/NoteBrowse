@@ -123,7 +123,12 @@ jobs:
             Windows SmartScreen will warn for the same reason.
           releaseDraft: true
           prerelease: false
-          args: ${{ matrix.args }}
+          # `externalBin` lives in tauri.bundle.conf.json rather than the base
+          # config: naming a sidecar in the base config makes *every* cargo
+          # build of the app crate — clippy and test included — fail until the
+          # binary exists, which is a bundling requirement leaking into
+          # compilation. The path is relative to `projectPath`.
+          args: --config src-tauri/tauri.bundle.conf.json ${{ matrix.args }}
 
       # The standalone server, for people who want it without the app.
       - name: Upload the standalone MCP server

@@ -82,8 +82,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @notebrowse/desktop build
       - run: cargo build --workspace --release
-      # The bundle needs this at `binaries/notebrowse-mcp-<triple>`; failing here
-      # is much cheaper than failing at release time.
+      # Only the bundle needs this, at `binaries/notebrowse-mcp-<triple>`; it is
+      # deliberately not a prerequisite of the cargo builds above, which is why
+      # `externalBin` lives in tauri.bundle.conf.json. Running it here means a
+      # broken sidecar script fails now rather than at release time.
       - name: Build the MCP sidecar
         shell: bash
         run: bash scripts/build-sidecar.sh

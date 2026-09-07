@@ -9,6 +9,11 @@ rust-version = "1.82"
 license = "MIT"
 repository = "https://github.com/NovrusShehaj/NoteBrowse"
 authors = ["Novrus Shehaj"]
+# Nothing here is published to crates.io: these are an application, its sidecar,
+# and the library they share, all built from this tree. Saying so keeps a
+# `cargo publish` from ever being the accident that ships a vault tool, and lets
+# cargo-deny treat the internal path dependency as internal.
+publish = false
 
 [workspace.dependencies]
 nb-core = { path = "crates/nb-core" }

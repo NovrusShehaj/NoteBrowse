@@ -100,7 +100,6 @@
       "nsis": {
         "installMode": "perMachine"
       }
-    },
-    "externalBin": ["binaries/notebrowse-mcp"]
+    }
   }
 }

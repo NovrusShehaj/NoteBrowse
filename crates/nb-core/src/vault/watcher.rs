@@ -153,7 +153,23 @@ fn translate(
                             .unwrap_or(false);
                     push(&mut out, VaultChange::Created { path: rel, is_dir });
                 }
-                EventKind::Remove(_) => push(&mut out, VaultChange::Removed { path: rel }),
+                EventKind::Remove(_) => {
+                    // A path that still exists was not deleted. Windows reports
+                    // the *replaced* file as removed when an atomic write
+                    // renames over it, so taking this event at face value turns
+                    // every save into a phantom deletion followed by a reload.
+                    // Same discriminator the unpaired-rename arm uses: ask the
+                    // filesystem what is actually there.
+                    let exists = root
+                        .resolve(&rel)
+                        .map(|v| v.abs().exists())
+                        .unwrap_or(false);
+                    if !exists {
+                        push(&mut out, VaultChange::Removed { path: rel });
+                    } else if !is_our_echo(root, journal, &rel) {
+                        push(&mut out, VaultChange::Modified { path: rel });
+                    }
+                }
                 EventKind::Modify(ModifyKind::Name(_)) => {
                     // An unpaired rename half: whichever side exists tells us which it was.
                     let exists = root
@@ -230,4 +246,96 @@ fn push(out: &mut Vec<VaultChange>, change: VaultChange) {
         return;
     }
     out.push(change);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::time::Instant;
+
+    use notify::event::{Event, EventKind, RemoveKind};
+    use notify_debouncer_full::DebouncedEvent;
+
+    use super::*;
+    use crate::vault::io::{write_atomic_journaled, WriteGuard};
+
+    fn event(kind: EventKind, paths: Vec<std::path::PathBuf>) -> DebouncedEvent {
+        DebouncedEvent::new(
+            Event {
+                kind,
+                paths,
+                attrs: Default::default(),
+            },
+            Instant::now(),
+        )
+    }
+
+    /// The Windows shape of an atomic save.
+    ///
+    /// Replacing a file by renaming over it makes ReadDirectoryChangesW report
+    /// the *replaced* file as removed. Believing that turns every save into a
+    /// deletion the UI has to react to, and the file is still right there. This
+    /// runs everywhere so the rule is not only checked on the one platform that
+    /// happens to produce the shape.
+    #[test]
+    fn a_remove_event_for_a_file_that_still_exists_is_not_a_deletion() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("note.md"), "before").unwrap();
+        let root = VaultRoot::open(dir.path()).unwrap();
+        let ignores = IgnoreSet::empty();
+        let journal = WriteJournal::new();
+
+        // NoteBrowse saves the note, exactly as the app would.
+        let vp = root.resolve("note.md").unwrap();
+        write_atomic_journaled(&vp, b"after", &WriteGuard::Force, Some(&journal)).unwrap();
+
+        let events = vec![event(
+            EventKind::Remove(RemoveKind::Any),
+            vec![dir.path().join("note.md")],
+        )];
+        assert_eq!(
+            translate(&root, &ignores, &journal, &events),
+            Vec::new(),
+            "our own save must not reach the UI as a deletion"
+        );
+    }
+
+    #[test]
+    fn a_remove_event_for_a_file_someone_else_replaced_is_reported_as_a_change() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("note.md"), "from another editor").unwrap();
+        let root = VaultRoot::open(dir.path()).unwrap();
+        let ignores = IgnoreSet::empty();
+        let journal = WriteJournal::new();
+
+        let events = vec![event(
+            EventKind::Remove(RemoveKind::Any),
+            vec![dir.path().join("note.md")],
+        )];
+        assert_eq!(
+            translate(&root, &ignores, &journal, &events),
+            vec![VaultChange::Modified {
+                path: "note.md".to_string()
+            }]
+        );
+    }
+
+    #[test]
+    fn a_remove_event_for_a_file_that_is_gone_is_still_a_deletion() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = VaultRoot::open(dir.path()).unwrap();
+        let ignores = IgnoreSet::empty();
+        let journal = WriteJournal::new();
+
+        let events = vec![event(
+            EventKind::Remove(RemoveKind::File),
+            vec![dir.path().join("gone.md")],
+        )];
+        assert_eq!(
+            translate(&root, &ignores, &journal, &events),
+            vec![VaultChange::Removed {
+                path: "gone.md".to_string()
+            }]
+        );
+    }
 }

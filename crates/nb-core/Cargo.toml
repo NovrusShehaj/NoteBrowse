@@ -17,7 +17,7 @@ ts = ["dep:ts-rs"]
 [dependencies]
 ammonia = "4.1.4"
 anyhow = "1.0.104"
-comrak = "0.49.0"
+comrak = "0.54.0"
 globset = "0.4.19"
 # Diagnostics only: NoteBrowse parses a stylesheet to report errors and never
 # asks lightningcss to bundle, emit source maps, or touch the filesystem —

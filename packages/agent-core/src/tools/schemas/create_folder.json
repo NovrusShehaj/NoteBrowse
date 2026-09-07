@@ -1,0 +1,15 @@
+{
+  "name": "create_folder",
+  "description": "Create a folder in the vault. Requires write mode.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Vault-relative folder path."
+      }
+    },
+    "required": ["path"],
+    "additionalProperties": false
+  }
+}

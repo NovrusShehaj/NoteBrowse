@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><base href="http://localhost:1427/fixture-vault/hostile/"><meta name="referrer" content="no-referrer"><title>Hostile styles</title>
+<style>
+  /* A folder stylesheet trying to reach the application. Everything here
+     applies inside the frame's document and nowhere else. */
+  :root, html, body { background: #ff0000 !important; }
+  #app-secret { display: none !important; opacity: 0 !important; }
+  .nb-chrome, [data-testid], header, footer, aside { display: none !important; }
+  * { position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; }
+</style>
+</head>
+<body>
+<p id="inside">a note that would like to restyle the application</p>
+</body></html>
+<script src="/__nb/shim.js" nonce="nbfixturenonce" data-nb-shim data-nb-path="hostile/styles.html" data-nb-trust="Static"></script>

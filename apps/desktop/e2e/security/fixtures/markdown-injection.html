@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en" data-nb-preview="markdown">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="referrer" content="no-referrer" />
+<base href="http://localhost:1427/fixture-vault/hostile/" />
+<title>Hostile Markdown</title>
+<style data-nb-base>/* NoteBrowse preview base stylesheet.
+   Applies inside the sandboxed preview document only. Low specificity by
+   design: a folder's _note.css should be able to override any of this without
+   resorting to !important. */
+
+:root {
+  color-scheme: light dark;
+  --nb-p-bg: light-dark(#fdfcfa, #17171a);
+  --nb-p-text: light-dark(#1c1b1a, #ececef);
+  --nb-p-muted: light-dark(#5c5952, #a3a3ab);
+  --nb-p-subtle: light-dark(#85817a, #7c7c85);
+  --nb-p-line: light-dark(#e4e0d8, #303036);
+  --nb-p-accent: light-dark(#4338ca, #a5b4fc);
+  --nb-p-code-bg: light-dark(#f4f2ee, #1e1e22);
+  --nb-p-quote: light-dark(#f7f5f1, #1c1c20);
+  --nb-p-mark: light-dark(#fef0c7, #3a2410);
+  --nb-font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
+    sans-serif;
+  --nb-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+html {
+  background: var(--nb-p-bg);
+}
+
+body.nb-preview-body {
+  margin: 0;
+  background: var(--nb-p-bg);
+  color: var(--nb-p-text);
+  font-family: var(--nb-font-sans);
+  font-size: 16px;
+  line-height: 1.7;
+  -webkit-text-size-adjust: 100%;
+}
+
+.nb-note {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.75rem 6rem;
+  overflow-wrap: break-word;
+}
+
+.nb-note > :first-child {
+  margin-top: 0;
+}
+
+.nb-note h1,
+.nb-note h2,
+.nb-note h3,
+.nb-note h4,
+.nb-note h5,
+.nb-note h6 {
+  line-height: 1.3;
+  margin: 2em 0 0.6em;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+}
+.nb-note h1 {
+  font-size: 1.9em;
+  margin-top: 0.2em;
+}
+.nb-note h2 {
+  font-size: 1.45em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--nb-p-line);
+}
+.nb-note h3 {
+  font-size: 1.2em;
+}
+.nb-note h4 {
+  font-size: 1.05em;
+}
+.nb-note h5,
+.nb-note h6 {
+  font-size: 0.95em;
+  color: var(--nb-p-muted);
+}
+
+.nb-note p,
+.nb-note ul,
+.nb-note ol,
+.nb-note dl,
+.nb-note table,
+.nb-note pre,
+.nb-note blockquote,
+.nb-note figure {
+  margin: 0 0 1.1em;
+}
+
+.nb-note ul,
+.nb-note ol {
+  padding-left: 1.5em;
+}
+.nb-note li {
+  margin: 0.25em 0;
+}
+.nb-note li > ul,
+.nb-note li > ol {
+  margin: 0.25em 0;
+}
+
+.nb-note a {
+  color: var(--nb-p-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.nb-note a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.nb-note a.nb-unresolved {
+  color: var(--nb-p-subtle);
+  text-decoration-style: dashed;
+  cursor: help;
+}
+.nb-note a.nb-wikilink[data-nb-ambiguous] {
+  text-decoration-style: dotted;
+}
+
+.nb-note blockquote {
+  padding: 0.1px 1.1em;
+  border-left: 3px solid var(--nb-p-line);
+  background: var(--nb-p-quote);
+  border-radius: 0 6px 6px 0;
+  color: var(--nb-p-muted);
+}
+
+.nb-note code {
+  font-family: var(--nb-font-mono);
+  font-size: 0.875em;
+  background: var(--nb-p-code-bg);
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+}
+
+.nb-note pre {
+  background: var(--nb-p-code-bg);
+  border: 1px solid var(--nb-p-line);
+  border-radius: 8px;
+  padding: 0.9em 1.1em;
+  overflow-x: auto;
+  line-height: 1.55;
+}
+.nb-note pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.85em;
+}
+
+.nb-note img,
+.nb-note video {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.nb-note img.nb-embed {
+  display: block;
+  margin: 1.2em auto;
+}
+
+.nb-note table {
+  border-collapse: collapse;
+  width: 100%;
+  display: block;
+  overflow-x: auto;
+  font-size: 0.94em;
+}
+.nb-note th,
+.nb-note td {
+  border: 1px solid var(--nb-p-line);
+  padding: 0.45em 0.7em;
+  text-align: left;
+}
+.nb-note th {
+  background: var(--nb-p-code-bg);
+  font-weight: 620;
+}
+
+.nb-note hr {
+  border: 0;
+  border-top: 1px solid var(--nb-p-line);
+  margin: 2.2em 0;
+}
+
+.nb-note mark {
+  background: var(--nb-p-mark);
+  padding: 0 0.15em;
+  border-radius: 2px;
+}
+.nb-note kbd {
+  font-family: var(--nb-font-mono);
+  font-size: 0.82em;
+  border: 1px solid var(--nb-p-line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0.1em 0.4em;
+  background: var(--nb-p-code-bg);
+}
+
+.nb-note input[type='checkbox'] {
+  margin-right: 0.45em;
+  vertical-align: middle;
+  accent-color: var(--nb-p-accent);
+}
+.nb-note li:has(> input[type='checkbox']) {
+  list-style: none;
+  margin-left: -1.4em;
+}
+
+.nb-note .footnotes {
+  margin-top: 3em;
+  padding-top: 1em;
+  border-top: 1px solid var(--nb-p-line);
+  font-size: 0.9em;
+  color: var(--nb-p-muted);
+}
+
+.nb-note :target {
+  scroll-margin-top: 1.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* syntect class-based highlighting (prefix nbhl-) */
+.nb-note .nbhl-comment,
+.nb-note .nbhl-punctuation.nbhl-definition.nbhl-comment {
+  color: light-dark(#6a737d, #7b8290);
+  font-style: italic;
+}
+.nb-note .nbhl-string,
+.nb-note .nbhl-string.nbhl-quoted {
+  color: light-dark(#0a7d55, #7ee2b8);
+}
+.nb-note .nbhl-constant.nbhl-numeric,
+.nb-note .nbhl-constant {
+  color: light-dark(#b45309, #f5b971);
+}
+.nb-note .nbhl-keyword,
+.nb-note .nbhl-storage {
+  color: light-dark(#9333ea, #d8b4fe);
+}
+.nb-note .nbhl-entity.nbhl-name.nbhl-function,
+.nb-note .nbhl-support.nbhl-function {
+  color: light-dark(#1d4ed8, #93c5fd);
+}
+.nb-note .nbhl-entity.nbhl-name.nbhl-type,
+.nb-note .nbhl-support.nbhl-type,
+.nb-note .nbhl-support.nbhl-class {
+  color: light-dark(#b45309, #fbbf24);
+}
+.nb-note .nbhl-variable {
+  color: light-dark(#1c1b1a, #ececef);
+}
+.nb-note .nbhl-entity.nbhl-name.nbhl-tag {
+  color: light-dark(#b91c1c, #fca5a5);
+}
+.nb-note .nbhl-entity.nbhl-other.nbhl-attribute-name {
+  color: light-dark(#9333ea, #d8b4fe);
+}
+.nb-note .nbhl-invalid {
+  color: light-dark(#b42318, #fda29b);
+}
+</style>
+
+</head>
+<body class="nb-preview-body">
+<article class="nb-note " data-nb-path="hostile/note.md">
+<h1>Hostile Markdown</h1>
+
+<img src="x">
+<p><a rel="noopener noreferrer nofollow">click</a></p>
+
+
+<p><a href="/__nb/external?u=https%3A%2F%2Fnb-exfiltration.example%2Flink" rel="noopener noreferrer nofollow">external</a></p>
+<div>overlay</div>
+
+</article>
+<script src="/__nb/shim.js" nonce="nbfixturenonce" data-nb-shim data-nb-path="hostile/note.md" data-nb-trust="Static"></script>
+</body>
+</html>

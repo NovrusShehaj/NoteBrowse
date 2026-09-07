@@ -1,0 +1,57 @@
+{
+  "name": "notebrowse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first desktop notes app with Markdown/HTML notes, sandboxed browser-style preview, folder styling, a permissioned AI agent, and an MCP server.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@11.20.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @notebrowse/desktop tauri dev",
+    "dev:web": "pnpm --filter @notebrowse/desktop dev",
+    "build": "pnpm -r build",
+    "check": "pnpm run fmt:check && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "fmt": "prettier --write .",
+    "fmt:check": "prettier --check .",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r --no-bail typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "pnpm --filter @notebrowse/desktop test:e2e",
+    "test:rust": "cargo test --workspace",
+    "gen:types": "bash scripts/gen-types.sh",
+    "check:all": "bash scripts/check-all.sh",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.4.1",
+    "@vitest/coverage-v8": "^5.0.0",
+    "eslint": "^10.10.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.6",
+    "globals": "^17.12.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.4.1",
+    "prettier": "^3.9.6",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.69.0",
+    "vitest": "^5.0.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs,json,css,md,yml,yaml}": [
+      "prettier --write"
+    ],
+    "*.{ts,tsx}": [
+      "eslint --fix"
+    ],
+    "*.rs": [
+      "rustfmt --edition 2021"
+    ]
+  }
+}

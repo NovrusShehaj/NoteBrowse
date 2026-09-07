@@ -1,0 +1,25 @@
+/* Folder styles for this vault.
+ *
+ * This file applies to every note in this folder and the folders inside it.
+ * It is loaded only inside note previews, never into the NoteBrowse interface.
+ *
+ * Delete it, edit it, or add another `_note.css` deeper in the vault to
+ * override it for a subfolder.
+ */
+
+.nb-note {
+  max-width: 46rem;
+  line-height: 1.7;
+}
+
+.nb-note h1,
+.nb-note h2,
+.nb-note h3 {
+  letter-spacing: -0.01em;
+}
+
+.nb-note blockquote {
+  border-inline-start: 3px solid currentColor;
+  opacity: 0.85;
+  padding-inline-start: 1rem;
+}

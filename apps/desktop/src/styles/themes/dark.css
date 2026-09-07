@@ -1,0 +1,40 @@
+/* NoteBrowse — Dark theme. */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --nb-bg: #17171a;
+  --nb-bg-raised: #1e1e22;
+  --nb-bg-sunken: #121214;
+  --nb-bg-inset: #0e0e10;
+  --nb-surface-hover: #26262b;
+  --nb-surface-active: #303036;
+  --nb-surface-selected: #2b2b40;
+
+  --nb-border: #303036;
+  --nb-border-strong: #45454d;
+  --nb-focus: #a5b4fc;
+
+  --nb-text: #ececef;
+  --nb-text-muted: #a3a3ab;
+  /* 5.3:1 on the base background; the old #7c7c85 was 4.3:1, under AA. */
+  --nb-text-subtle: #8b8b95;
+  --nb-text-inverted: #17171a;
+
+  --nb-accent: #818cf8;
+  --nb-accent-hover: #a5b4fc;
+  --nb-accent-soft: #2b2b40;
+  --nb-accent-text: #c7d2fe;
+
+  --nb-danger: #fda29b;
+  --nb-danger-soft: #3b1b18;
+  --nb-warning: #fdb022;
+  --nb-warning-soft: #3a2410;
+  --nb-success: #75e0a7;
+  --nb-success-soft: #10291d;
+  --nb-info: #84caff;
+  --nb-info-soft: #10243d;
+
+  --nb-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --nb-shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+  --nb-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.6);
+}

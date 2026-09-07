@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+# The preview shim is generated but checked in, so `cargo build` needs no
+# Node toolchain. CI rebuilds it and fails on a diff.
+!packages/preview-shim/dist/
+build/
+*.tsbuildinfo
+target/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/target/
+
+# Generated / runtime artifacts
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+coverage/
+playwright-report/
+test-results/
+.vitest/
+bench-results/
+
+# Local runtime state (never commit user data)
+.notebrowse/cache/
+sessions/
+drafts/
+history/
+logs/
+*.log
+*.jsonl
+
+# Secrets and environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.idea/
+*.swp
+.vscode/*
+!.vscode/extensions.json
+
+# Cursor local planning scratch (user-owned, not part of the product)
+.cursor/
+
+# The MCP sidecar, copied in by scripts/build-sidecar.sh at bundle time.
+apps/desktop/src-tauri/binaries/

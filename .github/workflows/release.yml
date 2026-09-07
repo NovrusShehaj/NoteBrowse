@@ -1,0 +1,134 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build (must already exist)'
+        required: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # A release that fails its own test suite is not a release. This gate runs
+  # first so a bad tag costs one cheap job rather than three platform builds.
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libglib2.0-dev
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      # The version in the tag and the version in the manifests must agree, or
+      # users end up with an installer that reports a different version than
+      # the release it came from.
+      - name: Check the tag matches the manifest version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF#refs/tags/v}"
+          MANIFEST=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          if [ "$TAG" != "$MANIFEST" ]; then
+            echo "tag v$TAG does not match tauri.conf.json version $MANIFEST" >&2
+            exit 1
+          fi
+
+  bundle:
+    name: Bundle (${{ matrix.label }})
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            label: macOS (Apple silicon)
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - os: macos-latest
+            label: macOS (Intel)
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+          - os: ubuntu-latest
+            label: Linux
+            target: x86_64-unknown-linux-gnu
+            args: ''
+          - os: windows-latest
+            label: Windows
+            target: x86_64-pc-windows-msvc
+            args: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Linux system dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libglib2.0-dev
+
+      - run: pnpm install --frozen-lockfile
+
+      # The MCP server ships inside the app bundle. Tauri looks for it under
+      # `binaries/notebrowse-mcp-<target-triple>`, which this script produces.
+      - name: Build the MCP sidecar
+        shell: bash
+        run: bash scripts/build-sidecar.sh ${{ matrix.target }}
+
+      - name: Bundle the app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ github.event.inputs.tag || github.ref_name }}
+          releaseName: 'NoteBrowse ${{ github.event.inputs.tag || github.ref_name }}'
+          releaseBody: |
+            See CHANGELOG.md for what changed.
+
+            **These builds are not code-signed or notarized.** macOS will refuse
+            to open the app on first launch: right-click it and choose Open, or
+            run `xattr -dr com.apple.quarantine /Applications/NoteBrowse.app`.
+            Windows SmartScreen will warn for the same reason.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+
+      # The standalone server, for people who want it without the app.
+      - name: Upload the standalone MCP server
+        uses: actions/upload-artifact@v4
+        with:
+          name: notebrowse-mcp-${{ matrix.target }}
+          path: apps/desktop/src-tauri/binaries/notebrowse-mcp-${{ matrix.target }}*
+          if-no-files-found: error

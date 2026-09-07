@@ -1,0 +1,19 @@
+{
+  "name": "search_vault",
+  "description": "Full-text search across the vault, ranked by relevance. Returns matching notes with a short snippet each.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "description": "Search terms. Supports quoted phrases."
+      },
+      "limit": {
+        "type": "integer",
+        "description": "Maximum results to return. Defaults to 20, capped at 50."
+      }
+    },
+    "required": ["query"],
+    "additionalProperties": false
+  }
+}

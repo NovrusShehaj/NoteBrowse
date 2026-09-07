@@ -1,0 +1,130 @@
+# Development
+
+## Toolchain
+
+| Tool | Version                                                        |
+| ---- | -------------------------------------------------------------- |
+| Node | 22                                                             |
+| pnpm | 10 (via `packageManager` in `package.json`)                    |
+| Rust | stable, per `rust-toolchain.toml`, with `rustfmt` and `clippy` |
+
+Tauri needs platform dependencies. On Debian or Ubuntu:
+
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+  librsvg2-dev patchelf libglib2.0-dev
+```
+
+macOS needs Xcode command-line tools; Windows needs the MSVC build tools and
+WebView2 (present on Windows 11).
+
+## Running
+
+```bash
+pnpm install
+pnpm tauri dev
+```
+
+`NB_DEVTOOLS=1` opens the webview devtools on start in a debug build.
+`NB_CACHE_DIR` overrides where the index and compiled styles are cached, which
+is useful when you want a scratch vault to have a scratch index.
+
+## The quality gates
+
+These are the same four commands CI runs, and the same four to run before a
+commit:
+
+```bash
+pnpm check                                          # format, lint, typecheck, unit tests
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+pnpm --filter @notebrowse/desktop exec playwright test
+```
+
+`pnpm check` is `prettier --check`, `eslint`, `tsc --noEmit` across every
+workspace package, and `vitest run`.
+
+## The test suites
+
+| Suite                                      | What it covers                                                                                                              |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `cargo test -p nb-core`                    | The path gate, atomic IO, rendering and sanitizing, the index, the style cascade, the policy engine, change sets            |
+| `cargo test -p nb-mcp`                     | The MCP policy, schema parity, and a conformance suite that drives a real server with a real client over an in-process pipe |
+| `cargo test -p notebrowse-app`             | The network gateway's host pinning and secret handling, and the agent command layer                                         |
+| `vitest`                                   | The agent loop, provider adapters against captured wire fixtures, the tool registry, stores, and the command registry       |
+| `playwright e2e/security`                  | The preview sandbox: cross-origin access, network, IPC, navigation — all asserted to **fail**                               |
+| `playwright e2e/app`                       | The real application against a mocked host: axe, keyboard navigation, focus management                                      |
+| `cargo test -p nb-core --test performance` | The §22 targets, as assertions with loose thresholds                                                                        |
+| `cargo bench -p nb-core`                   | The same operations, measured precisely                                                                                     |
+
+A note on the security suite: it contains a **positive control** — a beacon that
+must fire in Scripts mode. Without it, "everything was blocked" and "the fixture
+never loaded" look identical.
+
+## Generated code
+
+The IPC contract is generated from the Rust types:
+
+```bash
+pnpm gen:types
+```
+
+This runs `cargo test` with the `ts` feature, lets ts-rs write one file per type
+into `packages/shared-types/src/generated`, builds a barrel, and formats the
+result. The output is checked in so the frontend typechecks without Rust.
+
+Two things to know when adding a type:
+
+- ts-rs only emits a type that carries `#[ts(export)]`. Without it you get
+  nothing and no error.
+- `i64` and `u64` map to `bigint` by default, which is wrong for anything that
+  crosses JSON. Annotate them `#[cfg_attr(feature = "ts", ts(type = "number"))]`.
+
+The preview shim and the security fixtures are also generated artefacts, and CI
+rebuilds both and fails on a diff:
+
+```bash
+pnpm --filter @notebrowse/preview-shim build
+cargo run -q -p nb-core --example preview_fixtures
+```
+
+## Building a release
+
+```bash
+bash scripts/build-sidecar.sh    # the MCP server, named for the target triple
+pnpm tauri build
+```
+
+Tauri resolves the `externalBin` entry by appending the target triple, so the
+sidecar must be at `apps/desktop/src-tauri/binaries/notebrowse-mcp-<triple>`.
+The script derives the triple from `rustc -vV` rather than having it typed.
+
+Releases are cut by pushing a `v*` tag, which runs `.github/workflows/release.yml`:
+the quality gates, then a bundle per platform into a draft release. The workflow
+checks the tag against `tauri.conf.json`'s version and fails if they disagree.
+
+## Platform notes
+
+**macOS.** Running `target/debug/notebrowse-app` directly shows "web content
+process terminated" — the raw binary is not a bundle, so the webview cannot find
+the app's resources. Use `pnpm tauri dev` for development and `pnpm tauri build`
+for a `.app`.
+
+**Windows.** The path tests cover reserved names and trailing dots on every
+platform, but rename semantics genuinely differ; CI runs the Rust suite on all
+three.
+
+**Linux.** Preview rendering goes through WebKitGTK, which is a different engine
+from the WebView2 and WKWebView the other platforms use. The security suite runs
+on Linux in CI for that reason.
+
+## Conventions
+
+- **One path gate.** If you find yourself writing `Path::join` on something a
+  user or a model supplied, use `VaultRoot::resolve` instead.
+- **One `invoke` site.** New commands get a wrapper in
+  `apps/desktop/src/ipc/commands.ts`; nothing else calls `invoke`.
+- **Tests that attack.** A security control is not done because it looks right.
+  Write the test that tries to get past it.
+- **Don't weaken a failing test** to match an implementation. If the test is
+  asserting the right property, fix the implementation.

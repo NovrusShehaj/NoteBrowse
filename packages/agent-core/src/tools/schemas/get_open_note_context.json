@@ -1,0 +1,9 @@
+{
+  "name": "get_open_note_context",
+  "description": "The note the user is currently looking at, and their selection if they have one. Returns null when no note is open.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  }
+}

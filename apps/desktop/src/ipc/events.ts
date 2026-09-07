@@ -1,0 +1,19 @@
+/**
+ * Host → UI events.
+ *
+ * Payload shapes come from the generated contract, so an event the Rust side
+ * stops emitting (or renames) is a typecheck failure rather than a listener
+ * that quietly never fires.
+ */
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import type { VaultChangedEvent } from '@notebrowse/shared-types';
+
+export const VAULT_CHANGED = 'vault:changed';
+export const INDEX_PROGRESS = 'index:progress';
+export const PREVIEW_EXTERNAL_LINK = 'preview:external-link';
+
+export function onVaultChanged(handler: (event: VaultChangedEvent) => void): Promise<UnlistenFn> {
+  return listen<VaultChangedEvent>(VAULT_CHANGED, (e) => {
+    handler(e.payload);
+  });
+}

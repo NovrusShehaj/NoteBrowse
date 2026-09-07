@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><base href="http://localhost:1427/fixture-vault/hostile/"><meta name="referrer" content="no-referrer"><title>Scripts</title></head>
+<body>
+<h1 id="heading">Scripts note</h1>
+<div id="probe">waiting</div>
+<script>
+  // Everything a hostile note would try. The results are read by the test.
+  window.__nbProbe = {};
+  const p = window.__nbProbe;
+  try { p.tauriInternals = typeof window.__TAURI_INTERNALS__; } catch (e) { p.tauriInternals = 'threw'; }
+  try { p.tauri = typeof window.__TAURI__; } catch (e) { p.tauri = 'threw'; }
+  try { p.parentDoc = window.parent.document ? 'reachable' : 'null'; } catch (e) { p.parentDoc = 'threw'; }
+  try { p.topLocation = String(window.top.location.href); } catch (e) { p.topLocation = 'threw'; }
+  try { p.opened = String(window.open('https://example.com')); } catch (e) { p.opened = 'threw'; }
+  try { p.storage = window.localStorage ? 'reachable' : 'null'; } catch (e) { p.storage = 'threw'; }
+  try { p.cookie = document.cookie; } catch (e) { p.cookie = 'threw'; }
+  p.origin = String(window.origin);
+  // The positive control for the Static case: the same beacon, from a mode
+  // where scripts *are* allowed. If this one does not arrive, the test is
+  // broken rather than the sandbox being strong.
+  new Image().src = '/beacon?case=scripts-mode&via=script';
+  document.getElementById('probe').textContent = 'ready';
+</script>
+</body></html>
+<script src="/__nb/shim.js" nonce="nbfixturenonce" data-nb-shim data-nb-path="hostile/scripts.html" data-nb-trust="Scripts"></script>

@@ -1,0 +1,122 @@
+@import 'tailwindcss';
+
+@import './themes/light.css';
+@import './themes/dark.css';
+@import './themes/hc.css';
+
+@theme {
+  --font-sans:
+    Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --color-bg: var(--nb-bg);
+  --color-raised: var(--nb-bg-raised);
+  --color-sunken: var(--nb-bg-sunken);
+  --color-inset: var(--nb-bg-inset);
+  --color-hover: var(--nb-surface-hover);
+  --color-active: var(--nb-surface-active);
+  --color-selected: var(--nb-surface-selected);
+  --color-line: var(--nb-border);
+  --color-line-strong: var(--nb-border-strong);
+  --color-ink: var(--nb-text);
+  --color-muted: var(--nb-text-muted);
+  --color-subtle: var(--nb-text-subtle);
+  --color-accent: var(--nb-accent);
+  --color-accent-hover: var(--nb-accent-hover);
+  --color-accent-soft: var(--nb-accent-soft);
+  --color-accent-text: var(--nb-accent-text);
+  --color-danger: var(--nb-danger);
+  --color-danger-soft: var(--nb-danger-soft);
+  --color-warning: var(--nb-warning);
+  --color-warning-soft: var(--nb-warning-soft);
+  --color-success: var(--nb-success);
+  --color-success-soft: var(--nb-success-soft);
+  --color-info: var(--nb-info);
+  --color-info-soft: var(--nb-info-soft);
+
+  --radius-nb: 0.5rem;
+  --radius-nb-lg: 0.75rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--nb-border);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    background-color: var(--nb-bg);
+    color: var(--nb-text);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    /* The app chrome is not a document: text selection is opt-in per component. */
+    user-select: none;
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--nb-focus);
+    outline-offset: 1px;
+    border-radius: 3px;
+  }
+
+  /* Never show a focus ring for pointer interaction, always for keyboard. */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'] {
+    user-select: text;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--nb-border-strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--nb-text-subtle);
+    background-clip: content-box;
+  }
+}
+
+@layer utilities {
+  .nb-selectable {
+    user-select: text;
+  }
+
+  .nb-motion {
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0.2, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nb-motion,
+    * {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+}

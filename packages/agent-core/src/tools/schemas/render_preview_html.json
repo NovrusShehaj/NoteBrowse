@@ -1,0 +1,15 @@
+{
+  "name": "render_preview_html",
+  "description": "Render a note to the sanitized HTML NoteBrowse would show in its preview. Scripts and event handlers are removed; this is what a reader actually sees.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Vault-relative path, using forward slashes. Never absolute, never containing '..'."
+      }
+    },
+    "required": ["path"],
+    "additionalProperties": false
+  }
+}

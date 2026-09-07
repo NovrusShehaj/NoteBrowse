@@ -1,0 +1,17 @@
+node_modules
+dist
+target
+coverage
+playwright-report
+test-results
+pnpm-lock.yaml
+Cargo.lock
+packages/shared-types/*.ts
+apps/desktop/src-tauri/gen
+PLAN.md
+.cursor
+
+# Byte-exact output of the Rust preview pipeline (`cargo run -p nb-core
+# --example preview_fixtures`). CI regenerates these and diffs, so reformatting
+# them here would make the check fail against the generator.
+apps/desktop/e2e/security/fixtures

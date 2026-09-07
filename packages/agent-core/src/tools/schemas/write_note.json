@@ -1,0 +1,23 @@
+{
+  "name": "write_note",
+  "description": "Write the full text of a note, creating it if it does not exist. Requires the server to be running in write mode; refused otherwise.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Vault-relative path, using forward slashes. Never absolute, never containing '..'."
+      },
+      "content": {
+        "type": "string",
+        "description": "The complete new text of the note."
+      },
+      "expectedHash": {
+        "type": "string",
+        "description": "The SHA-256 you last read. Supply it to avoid overwriting someone else's edit."
+      }
+    },
+    "required": ["path", "content"],
+    "additionalProperties": false
+  }
+}

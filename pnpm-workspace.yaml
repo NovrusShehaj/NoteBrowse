@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@codemirror/state@6.7.4'
+  - eslint@10.10.0
+  - lucide-react@1.41.0
+
+# One copy of the CodeMirror state package. Two copies typecheck as unrelated
+# classes (the private fields differ), so an EditorState from one cannot be
+# handed to a view from the other.
+overrides:
+  '@codemirror/state': 6.7.4

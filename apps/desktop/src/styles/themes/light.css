@@ -1,0 +1,42 @@
+/* NoteBrowse — Light theme.
+   Warm neutral surfaces with a single indigo accent. Contrast targets >= 4.5:1 for text. */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --nb-bg: #faf9f7;
+  --nb-bg-raised: #ffffff;
+  --nb-bg-sunken: #f2f0ec;
+  --nb-bg-inset: #eceae5;
+  --nb-surface-hover: #eceae5;
+  --nb-surface-active: #e2dfd8;
+  --nb-surface-selected: #e6e6f7;
+
+  --nb-border: #dedad2;
+  --nb-border-strong: #c6c1b6;
+  --nb-focus: #4f46e5;
+
+  --nb-text: #1c1b1a;
+  --nb-text-muted: #63605a;
+  /* 5.6:1 on the raised background; the old #85817a was 3.9:1, under AA. */
+  --nb-text-subtle: #6b6760;
+  --nb-text-inverted: #ffffff;
+
+  --nb-accent: #4f46e5;
+  --nb-accent-hover: #4338ca;
+  --nb-accent-soft: #e6e6f7;
+  --nb-accent-text: #3730a3;
+
+  --nb-danger: #b42318;
+  --nb-danger-soft: #fee4e2;
+  --nb-warning: #b54708;
+  --nb-warning-soft: #fef0c7;
+  --nb-success: #067647;
+  --nb-success-soft: #dcfae6;
+  --nb-info: #175cd3;
+  --nb-info-soft: #d1e9ff;
+
+  --nb-shadow-sm: 0 1px 2px rgb(28 27 26 / 0.06);
+  --nb-shadow-md: 0 4px 12px rgb(28 27 26 / 0.08);
+  --nb-shadow-lg: 0 12px 32px rgb(28 27 26 / 0.14);
+}

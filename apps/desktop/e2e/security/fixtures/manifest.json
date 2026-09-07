@@ -1,0 +1,60 @@
+{
+  "cases": [
+    {
+      "allow": "clipboard-write 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; payment 'none'; usb 'none'; midi 'none'; serial 'none'; bluetooth 'none'; display-capture 'none'; accelerometer 'none'; gyroscope 'none'; magnetometer 'none'; xr-spatial-tracking 'none'; local-fonts 'none'; idle-detection 'none'; screen-wake-lock 'none'",
+      "csp": "default-src 'none'; img-src http://localhost:1427 data: blob:; style-src http://localhost:1427 'unsafe-inline'; font-src http://localhost:1427 data:; media-src http://localhost:1427 blob:; frame-src 'none'; object-src 'none'; child-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors http://localhost:1426; script-src 'nonce-nbfixturenonce'; connect-src 'none'",
+      "file": "static-script.html",
+      "name": "static-script",
+      "path": "hostile/static.html",
+      "sandbox": "",
+      "trust": "static"
+    },
+    {
+      "allow": "clipboard-write 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; payment 'none'; usb 'none'; midi 'none'; serial 'none'; bluetooth 'none'; display-capture 'none'; accelerometer 'none'; gyroscope 'none'; magnetometer 'none'; xr-spatial-tracking 'none'; local-fonts 'none'; idle-detection 'none'; screen-wake-lock 'none'",
+      "csp": "default-src 'none'; img-src http://localhost:1427 data: blob:; style-src http://localhost:1427 'unsafe-inline'; font-src http://localhost:1427 data:; media-src http://localhost:1427 blob:; frame-src 'none'; object-src 'none'; child-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors http://localhost:1426; script-src http://localhost:1427 'unsafe-inline'; connect-src 'none'",
+      "file": "scripts-mode.html",
+      "name": "scripts-mode",
+      "path": "hostile/scripts.html",
+      "sandbox": "allow-scripts allow-forms allow-modals",
+      "trust": "scripts"
+    },
+    {
+      "allow": "clipboard-write 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; payment 'none'; usb 'none'; midi 'none'; serial 'none'; bluetooth 'none'; display-capture 'none'; accelerometer 'none'; gyroscope 'none'; magnetometer 'none'; xr-spatial-tracking 'none'; local-fonts 'none'; idle-detection 'none'; screen-wake-lock 'none'",
+      "csp": "default-src 'none'; img-src http://localhost:1427 data: blob:; style-src http://localhost:1427 'unsafe-inline'; font-src http://localhost:1427 data:; media-src http://localhost:1427 blob:; frame-src 'none'; object-src 'none'; child-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors http://localhost:1426; script-src http://localhost:1427 'unsafe-inline'; connect-src 'none'",
+      "file": "network.html",
+      "name": "network",
+      "path": "hostile/network.html",
+      "sandbox": "allow-scripts allow-forms allow-modals",
+      "trust": "scripts"
+    },
+    {
+      "allow": "clipboard-write 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; payment 'none'; usb 'none'; midi 'none'; serial 'none'; bluetooth 'none'; display-capture 'none'; accelerometer 'none'; gyroscope 'none'; magnetometer 'none'; xr-spatial-tracking 'none'; local-fonts 'none'; idle-detection 'none'; screen-wake-lock 'none'",
+      "csp": "default-src 'none'; img-src http://localhost:1427 data: blob:; style-src http://localhost:1427 'unsafe-inline'; font-src http://localhost:1427 data:; media-src http://localhost:1427 blob:; frame-src 'none'; object-src 'none'; child-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors http://localhost:1426; script-src 'nonce-nbfixturenonce'; connect-src 'none'",
+      "file": "navigation.html",
+      "name": "navigation",
+      "path": "hostile/navigation.html",
+      "sandbox": "",
+      "trust": "static"
+    },
+    {
+      "allow": "clipboard-write 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; payment 'none'; usb 'none'; midi 'none'; serial 'none'; bluetooth 'none'; display-capture 'none'; accelerometer 'none'; gyroscope 'none'; magnetometer 'none'; xr-spatial-tracking 'none'; local-fonts 'none'; idle-detection 'none'; screen-wake-lock 'none'",
+      "csp": "default-src 'none'; img-src http://localhost:1427 data: blob:; style-src http://localhost:1427 'unsafe-inline'; font-src http://localhost:1427 data:; media-src http://localhost:1427 blob:; frame-src 'none'; object-src 'none'; child-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors http://localhost:1426; script-src 'nonce-nbfixturenonce'; connect-src 'none'",
+      "file": "hostile-styles.html",
+      "name": "hostile-styles",
+      "path": "hostile/styles.html",
+      "sandbox": "",
+      "trust": "static"
+    },
+    {
+      "allow": "clipboard-write 'none'; camera 'none'; microphone 'none'; geolocation 'none'; fullscreen 'none'; payment 'none'; usb 'none'; midi 'none'; serial 'none'; bluetooth 'none'; display-capture 'none'; accelerometer 'none'; gyroscope 'none'; magnetometer 'none'; xr-spatial-tracking 'none'; local-fonts 'none'; idle-detection 'none'; screen-wake-lock 'none'",
+      "csp": "default-src 'none'; img-src http://localhost:1427 data: blob:; style-src http://localhost:1427 'unsafe-inline'; font-src http://localhost:1427 data:; media-src http://localhost:1427 blob:; frame-src 'none'; object-src 'none'; child-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors http://localhost:1426; script-src 'nonce-nbfixturenonce'; connect-src 'none'",
+      "file": "markdown-injection.html",
+      "name": "markdown-injection",
+      "path": "hostile/note.md",
+      "sandbox": "",
+      "trust": "static"
+    }
+  ],
+  "origin": "http://localhost:1427",
+  "vaultId": "fixture-vault"
+}

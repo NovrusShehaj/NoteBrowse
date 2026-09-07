@@ -1,0 +1,15 @@
+{
+  "name": "review_html",
+  "description": "Parse HTML and report problems: unclosed tags, unsafe constructs that the preview will strip at the current trust level.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "content": {
+        "type": "string",
+        "description": "The HTML to check."
+      }
+    },
+    "required": ["content"],
+    "additionalProperties": false
+  }
+}

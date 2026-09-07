@@ -1,0 +1,9 @@
+{
+  "name": "review_change_set",
+  "description": "Validate everything proposed so far against the vault as it is now, and return the diff the user will see. Call this before telling the user a change is ready.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  }
+}

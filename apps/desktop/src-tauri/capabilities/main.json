@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Default-deny baseline for the NoteBrowse application window. Only the core permissions the app UI actually needs are granted. No filesystem, shell, http, or dialog plugin is exposed to the webview: every privileged operation goes through an explicitly registered application command that validates paths and policy in Rust.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-title",
+    "core:webview:allow-internal-toggle-devtools"
+  ]
+}

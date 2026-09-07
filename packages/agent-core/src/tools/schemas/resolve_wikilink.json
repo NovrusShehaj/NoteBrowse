@@ -1,0 +1,19 @@
+{
+  "name": "resolve_wikilink",
+  "description": "Resolve a [[wikilink]] target to a vault path, using the same rules NoteBrowse uses when rendering a note.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "description": "The link text, without the brackets. May include a #heading."
+      },
+      "from": {
+        "type": "string",
+        "description": "The note the link appears in, so relative resolution works."
+      }
+    },
+    "required": ["target"],
+    "additionalProperties": false
+  }
+}

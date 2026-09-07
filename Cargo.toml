@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["crates/nb-core", "crates/nb-mcp", "apps/desktop/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT"
+repository = "https://github.com/NovrusShehaj/NoteBrowse"
+authors = ["Novrus Shehaj"]
+
+[workspace.dependencies]
+nb-core = { path = "crates/nb-core" }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

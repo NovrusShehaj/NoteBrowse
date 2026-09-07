@@ -1,0 +1,19 @@
+{
+  "name": "rename_note",
+  "description": "Rename or move a note. Requires write mode.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "from": {
+        "type": "string",
+        "description": "The note's current path."
+      },
+      "to": {
+        "type": "string",
+        "description": "The new path."
+      }
+    },
+    "required": ["from", "to"],
+    "additionalProperties": false
+  }
+}

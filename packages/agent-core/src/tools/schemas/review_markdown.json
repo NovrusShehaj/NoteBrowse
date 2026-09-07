@@ -1,0 +1,15 @@
+{
+  "name": "review_markdown",
+  "description": "Parse Markdown and report structural problems: unclosed fences, broken tables, malformed front matter. Reviews the text you pass, not a file on disk.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "content": {
+        "type": "string",
+        "description": "The Markdown to check."
+      }
+    },
+    "required": ["content"],
+    "additionalProperties": false
+  }
+}

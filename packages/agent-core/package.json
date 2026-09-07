@@ -1,0 +1,19 @@
+{
+  "name": "@notebrowse/agent-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tools/schemas": "./src/tools/schemas/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@notebrowse/shared-types": "workspace:*",
+    "zod": "^4.5.4"
+  }
+}

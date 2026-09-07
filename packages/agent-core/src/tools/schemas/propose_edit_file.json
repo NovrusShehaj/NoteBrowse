@@ -1,0 +1,46 @@
+{
+  "name": "propose_edit_file",
+  "description": "Propose an edit to an existing note, either as a full replacement or as line-anchored hunks. Nothing is written until the user applies the change set.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Vault-relative path, using forward slashes. Never absolute, never containing '..'."
+      },
+      "content": {
+        "type": "string",
+        "description": "The complete new text. Use this or hunks, not both."
+      },
+      "hunks": {
+        "type": "array",
+        "description": "Line-anchored replacements. Use this or content, not both.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "startLine": {
+              "type": "integer",
+              "description": "1-based line where `before` starts."
+            },
+            "before": {
+              "type": "string",
+              "description": "The exact existing lines, joined with newlines. Empty string inserts."
+            },
+            "after": {
+              "type": "string",
+              "description": "The replacement lines. Empty string deletes."
+            }
+          },
+          "required": ["startLine", "before", "after"],
+          "additionalProperties": false
+        }
+      },
+      "summary": {
+        "type": "string",
+        "description": "One line describing the edit, shown on the review card."
+      }
+    },
+    "required": ["path"],
+    "additionalProperties": false
+  }
+}

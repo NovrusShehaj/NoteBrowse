@@ -1,0 +1,15 @@
+{
+  "name": "get_backlinks",
+  "description": "List the notes that link to a given note, with the context line of each reference.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Vault-relative path, using forward slashes. Never absolute, never containing '..'."
+      }
+    },
+    "required": ["path"],
+    "additionalProperties": false
+  }
+}

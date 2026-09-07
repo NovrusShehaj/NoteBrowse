@@ -1,0 +1,397 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Group, Panel, Separator } from 'react-resizable-panels';
+import { FolderTree, Hash, Link, Search, Sparkles } from 'lucide-react';
+
+import { AgentPanel } from '@/components/AgentPanel';
+import { BacklinksPanel } from '@/components/BacklinksPanel';
+import { CommandPalette } from '@/components/CommandPalette';
+import { EditorPane } from '@/components/EditorPane';
+import { Explorer } from '@/components/Explorer';
+import { SearchPanel } from '@/components/SearchPanel';
+import { Settings } from '@/components/Settings';
+import { StatusBar } from '@/components/StatusBar';
+import { TabBar } from '@/components/TabBar';
+import { TagsPanel } from '@/components/TagsPanel';
+import { TitleBar } from '@/components/TitleBar';
+import * as ipc from '@/ipc/commands';
+import { describeError } from '@/ipc/error';
+import { useCommands, type Command } from '@/lib/commands';
+import { dirname } from '@/lib/paths';
+import { toast } from '@/lib/toast';
+import { useSettings } from '@/stores/settings';
+import { useTabs } from '@/stores/tabs';
+import { useAgent } from '@/stores/agent';
+import { useVault } from '@/stores/vault';
+
+type SidebarTab = 'files' | 'search' | 'tags';
+
+interface SessionState {
+  version: 1;
+  tabs: { path: string; pinned: boolean }[];
+  activePath: string | null;
+  sidebar: SidebarTab;
+  backlinksOpen: boolean;
+  agentOpen?: boolean;
+}
+
+function isSession(value: unknown): value is SessionState {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { version?: unknown }).version === 1 &&
+    Array.isArray((value as { tabs?: unknown }).tabs)
+  );
+}
+
+const SIDEBAR_TABS: { id: SidebarTab; label: string; icon: React.ReactNode }[] = [
+  { id: 'files', label: 'Files', icon: <FolderTree size={16} aria-hidden /> },
+  { id: 'search', label: 'Search', icon: <Search size={16} aria-hidden /> },
+  { id: 'tags', label: 'Tags', icon: <Hash size={16} aria-hidden /> },
+];
+
+export function Workspace(): React.JSX.Element {
+  const vault = useVault((s) => s.vault);
+  const tabs = useTabs((s) => s.tabs);
+  const activePath = useTabs((s) => s.activePath);
+  const [sidebar, setSidebar] = useState<SidebarTab>('files');
+  const [backlinksOpen, setBacklinksOpen] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [palette, setPalette] = useState<{ open: boolean; mode: 'files' | 'commands' | 'search' }>({
+    open: false,
+    mode: 'files',
+  });
+  const restored = useRef(false);
+
+  // Restore the previous layout once per vault. Files that have since been
+  // deleted are dropped silently rather than reported as errors.
+  useEffect(() => {
+    if (!vault || restored.current) return;
+    restored.current = true;
+    void (async () => {
+      const raw = await ipc.loadSession(vault.id).catch(() => null);
+      if (!isSession(raw)) return;
+      setSidebar(raw.sidebar ?? 'files');
+      setBacklinksOpen(raw.backlinksOpen ?? false);
+      setAgentOpen(raw.agentOpen ?? false);
+      await useTabs.getState().restore(
+        vault.id,
+        raw.tabs.map((t) => t.path),
+        raw.activePath,
+      );
+    })();
+  }, [vault]);
+
+  const persist = useCallback(() => {
+    if (!vault) return;
+    const state: SessionState = {
+      version: 1,
+      tabs: useTabs.getState().tabs,
+      activePath: useTabs.getState().activePath,
+      sidebar,
+      backlinksOpen,
+      agentOpen,
+    };
+    void ipc.saveSession(vault.id, state).catch(() => undefined);
+  }, [vault, sidebar, backlinksOpen, agentOpen]);
+
+  useEffect(() => {
+    const timer = setTimeout(persist, 500);
+    return () => clearTimeout(timer);
+  }, [tabs, activePath, persist]);
+
+  // Everything the palette can run, and everything a key can trigger.
+  useEffect(() => {
+    if (!vault) return undefined;
+    const commands: Command[] = [
+      {
+        id: 'palette.commands',
+        title: 'Show all commands',
+        category: 'General',
+        keys: 'Mod+Shift+P',
+        run: () => setPalette({ open: true, mode: 'commands' }),
+      },
+      {
+        id: 'palette.files',
+        title: 'Go to note…',
+        category: 'General',
+        keys: 'Mod+P',
+        run: () => setPalette({ open: true, mode: 'files' }),
+      },
+      {
+        id: 'palette.search',
+        title: 'Search in notes…',
+        category: 'General',
+        keys: 'Mod+Shift+F',
+        run: () => setPalette({ open: true, mode: 'search' }),
+      },
+      {
+        id: 'note.new',
+        title: 'New note',
+        category: 'Notes',
+        keys: 'Mod+N',
+        run: async () => {
+          const selected = useVault.getState().selected;
+          const dir = selected ? dirname(selected) : '';
+          try {
+            const path = await ipc.createNote(vault.id, dir, 'markdown');
+            await useVault.getState().refresh(dir);
+            await useTabs.getState().openFile(vault.id, path, { pinned: true });
+          } catch (error) {
+            toast.error(describeError(error));
+          }
+        },
+      },
+      {
+        id: 'note.save',
+        title: 'Save note',
+        category: 'Notes',
+        keys: 'Mod+S',
+        enabled: () => useTabs.getState().activePath !== null,
+        run: () => {
+          const path = useTabs.getState().activePath;
+          if (path) void useTabs.getState().save(vault.id, path);
+        },
+      },
+      {
+        id: 'note.close',
+        title: 'Close note',
+        category: 'Notes',
+        keys: 'Mod+W',
+        enabled: () => useTabs.getState().activePath !== null,
+        run: () => {
+          const path = useTabs.getState().activePath;
+          if (path) useTabs.getState().closeTab(path);
+        },
+      },
+      {
+        id: 'view.source',
+        title: 'View: source',
+        category: 'View',
+        keys: 'Mod+1',
+        run: () => withActive((p) => useTabs.getState().setViewMode(p, 'source')),
+      },
+      {
+        id: 'view.preview',
+        title: 'View: preview',
+        category: 'View',
+        keys: 'Mod+2',
+        run: () => withActive((p) => useTabs.getState().setViewMode(p, 'preview')),
+      },
+      {
+        id: 'view.split',
+        title: 'View: split',
+        category: 'View',
+        keys: 'Mod+3',
+        run: () => withActive((p) => useTabs.getState().setViewMode(p, 'split')),
+      },
+      {
+        id: 'view.backlinks',
+        title: 'Toggle backlinks panel',
+        category: 'View',
+        keys: 'Mod+Shift+B',
+        run: () => setBacklinksOpen((open) => !open),
+      },
+      {
+        id: 'note.exportHtml',
+        title: 'Export note as HTML…',
+        category: 'Notes',
+        enabled: () => useTabs.getState().activePath !== null,
+        run: async () => {
+          const path = useTabs.getState().activePath;
+          if (!path) return;
+          try {
+            const saved = await ipc.exportNoteToFile(vault.id, path);
+            if (saved) toast.success(`Exported to ${saved}`);
+          } catch (error) {
+            toast.error(describeError(error));
+          }
+        },
+      },
+      {
+        id: 'app.settings',
+        title: 'Settings',
+        category: 'General',
+        keys: 'Mod+,',
+        run: () => setSettingsOpen(true),
+      },
+      {
+        id: 'agent.toggle',
+        title: 'Toggle the assistant panel',
+        category: 'Assistant',
+        keys: 'Mod+Shift+A',
+        run: () => setAgentOpen((open) => !open),
+      },
+      {
+        id: 'agent.newSession',
+        title: 'New assistant session',
+        category: 'Assistant',
+        run: () => {
+          // Ends the session, which is also what drops every grant it earned.
+          useAgent.getState().reset();
+          setAgentOpen(true);
+          toast.info('Started a new assistant session.');
+        },
+      },
+      {
+        id: 'view.files',
+        title: 'Show files',
+        category: 'View',
+        run: () => setSidebar('files'),
+      },
+      {
+        id: 'view.search',
+        title: 'Show search',
+        category: 'View',
+        run: () => setSidebar('search'),
+      },
+      { id: 'view.tags', title: 'Show tags', category: 'View', run: () => setSidebar('tags') },
+      {
+        id: 'vault.rescan',
+        title: 'Rebuild the search index',
+        category: 'Vault',
+        run: () => {
+          void ipc.rescanIndex(vault.id);
+          toast.info('Reindexing the vault…');
+        },
+      },
+      {
+        id: 'vault.close',
+        title: 'Close vault',
+        category: 'Vault',
+        run: () => {
+          useTabs.getState().reset();
+          void useVault.getState().close();
+        },
+      },
+      {
+        id: 'styles.clearCache',
+        title: 'Clear the compiled style cache',
+        category: 'Styles',
+        run: () => {
+          void ipc.clearStyleCache();
+          toast.info('Compiled folder styles cleared.');
+        },
+      },
+      {
+        id: 'theme.cycle',
+        title: 'Switch theme',
+        category: 'View',
+        run: () => {
+          const order = ['system', 'light', 'dark', 'hc'];
+          const current = useSettings.getState().settings.theme;
+          const next = order[(order.indexOf(current) + 1) % order.length] ?? 'system';
+          void useSettings.getState().update({ theme: next });
+        },
+      },
+    ];
+    return useCommands.getState().register(commands);
+  }, [vault]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      const command = useCommands.getState().match(event);
+      if (!command) return;
+      // A command bound to a key wins over the browser default only when it
+      // actually matched; anything else is left to the editor.
+      event.preventDefault();
+      useCommands.getState().run(command.id);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  return (
+    <div className="flex h-full flex-col">
+      <TitleBar />
+      <div className="flex min-h-0 flex-1">
+        <nav
+          aria-label="Sidebar"
+          className="border-line bg-sunken flex w-11 shrink-0 flex-col items-center gap-1 border-r py-2"
+        >
+          {SIDEBAR_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={sidebar === tab.id}
+              aria-label={tab.label}
+              title={tab.label}
+              className={`rounded-nb p-2 nb-motion ${
+                sidebar === tab.id ? 'bg-selected text-ink' : 'text-muted hover:bg-hover'
+              }`}
+              onClick={() => setSidebar(tab.id)}
+            >
+              {tab.icon}
+            </button>
+          ))}
+          <div className="flex-1" />
+          <button
+            type="button"
+            aria-pressed={agentOpen}
+            aria-label="Assistant"
+            title="Assistant"
+            className={`rounded-nb p-2 nb-motion ${
+              agentOpen ? 'bg-selected text-ink' : 'text-muted hover:bg-hover'
+            }`}
+            onClick={() => setAgentOpen((open) => !open)}
+          >
+            <Sparkles size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            aria-pressed={backlinksOpen}
+            aria-label="Backlinks"
+            title="Backlinks"
+            className={`rounded-nb p-2 nb-motion ${
+              backlinksOpen ? 'bg-selected text-ink' : 'text-muted hover:bg-hover'
+            }`}
+            onClick={() => setBacklinksOpen((open) => !open)}
+          >
+            <Link size={16} aria-hidden />
+          </button>
+        </nav>
+
+        <Group orientation="horizontal" className="min-w-0 flex-1">
+          <Panel defaultSize="22" minSize="12" maxSize="45" className="bg-sunken flex flex-col">
+            {sidebar === 'files' ? <Explorer /> : null}
+            {sidebar === 'search' ? <SearchPanel /> : null}
+            {sidebar === 'tags' ? <TagsPanel /> : null}
+          </Panel>
+          <Separator className="bg-line hover:bg-accent w-px nb-motion" />
+          <Panel className="flex min-w-0 flex-col">
+            <TabBar />
+            <EditorPane />
+          </Panel>
+          {backlinksOpen && activePath ? (
+            <>
+              <Separator className="bg-line hover:bg-accent w-px nb-motion" />
+              <Panel defaultSize="20" minSize="12" maxSize="40" className="bg-sunken flex flex-col">
+                <BacklinksPanel path={activePath} />
+              </Panel>
+            </>
+          ) : null}
+          {agentOpen ? (
+            <>
+              <Separator className="bg-line hover:bg-accent w-px nb-motion" />
+              <Panel defaultSize="26" minSize="16" maxSize="50" className="bg-sunken flex flex-col">
+                <AgentPanel />
+              </Panel>
+            </>
+          ) : null}
+        </Group>
+      </div>
+      <StatusBar />
+      <Settings open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <CommandPalette
+        open={palette.open}
+        initialMode={palette.mode}
+        onOpenChange={(open) => setPalette((p) => ({ ...p, open }))}
+      />
+    </div>
+  );
+}
+
+function withActive(run: (path: string) => void): void {
+  const path = useTabs.getState().activePath;
+  if (path) run(path);
+}

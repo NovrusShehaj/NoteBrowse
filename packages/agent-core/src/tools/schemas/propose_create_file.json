@@ -1,0 +1,23 @@
+{
+  "name": "propose_create_file",
+  "description": "Propose creating a new note. This does not write anything: it adds an operation to a change set the user reviews and applies.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Vault-relative path for the new note, including its extension."
+      },
+      "content": {
+        "type": "string",
+        "description": "The full text of the new note."
+      },
+      "summary": {
+        "type": "string",
+        "description": "One line describing why, shown on the review card."
+      }
+    },
+    "required": ["path", "content"],
+    "additionalProperties": false
+  }
+}

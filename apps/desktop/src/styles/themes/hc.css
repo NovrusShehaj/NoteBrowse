@@ -1,0 +1,44 @@
+/* NoteBrowse — High contrast theme (dark base, maximised separation). */
+[data-theme='hc'] {
+  color-scheme: dark;
+
+  --nb-bg: #000000;
+  --nb-bg-raised: #0a0a0a;
+  --nb-bg-sunken: #000000;
+  --nb-bg-inset: #000000;
+  --nb-surface-hover: #1f1f1f;
+  --nb-surface-active: #2e2e2e;
+  --nb-surface-selected: #003b6f;
+
+  --nb-border: #7a7a7a;
+  --nb-border-strong: #ffffff;
+  --nb-focus: #ffff00;
+
+  --nb-text: #ffffff;
+  --nb-text-muted: #e6e6e6;
+  --nb-text-subtle: #cccccc;
+  --nb-text-inverted: #000000;
+
+  --nb-accent: #7cc4ff;
+  --nb-accent-hover: #a8d8ff;
+  --nb-accent-soft: #002a4d;
+  --nb-accent-text: #cfe9ff;
+
+  --nb-danger: #ff8a80;
+  --nb-danger-soft: #3d0000;
+  --nb-warning: #ffd166;
+  --nb-warning-soft: #3d2b00;
+  --nb-success: #7cffb2;
+  --nb-success-soft: #003d1f;
+  --nb-info: #7cc4ff;
+  --nb-info-soft: #002a4d;
+
+  --nb-shadow-sm: none;
+  --nb-shadow-md: none;
+  --nb-shadow-lg: none;
+}
+
+[data-theme='hc'] *:focus-visible {
+  outline: 3px solid var(--nb-focus) !important;
+  outline-offset: 2px !important;
+}

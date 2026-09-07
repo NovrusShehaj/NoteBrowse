@@ -1,0 +1,19 @@
+{
+  "name": "list_folder",
+  "description": "List the notes and folders directly inside a vault folder. Use an empty path for the vault root.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Vault-relative folder path. Empty string means the vault root."
+      },
+      "includeIgnored": {
+        "type": "boolean",
+        "description": "Include files the vault's ignore rules hide. Defaults to false."
+      }
+    },
+    "required": ["path"],
+    "additionalProperties": false
+  }
+}

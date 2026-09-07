@@ -1,0 +1,437 @@
+/**
+ * The agent panel: transcript, tool cards, permission cards, and diff review.
+ *
+ * The permission card is the part worth reading carefully. It shows the reason
+ * text the Rust policy engine returned, verbatim, and its buttons map one to
+ * one onto the answers the engine understands. There is no "always allow", and
+ * no button appears at all when the engine said `deny` — the panel is never
+ * asked in that case, so a refusal cannot be dressed up as a question.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Ban,
+  Check,
+  ChevronDown,
+  CircleSlash,
+  FileDiff,
+  Loader2,
+  Send,
+  Sparkles,
+  Square,
+  Undo2,
+  Wrench,
+} from 'lucide-react';
+import type { PermissionMode } from '@notebrowse/shared-types';
+import type { TranscriptItem } from '@notebrowse/agent-core';
+
+import { useAgent, type PanelProposal } from '@/stores/agent';
+import { useVault } from '@/stores/vault';
+
+const MODES: { id: PermissionMode; label: string; hint: string }[] = [
+  { id: 'read_only', label: 'Read only', hint: 'The agent can read and suggest, but not apply.' },
+  {
+    id: 'ask_before_edits',
+    label: 'Ask before edits',
+    hint: 'Every change asks first. The default.',
+  },
+  {
+    id: 'approved_folders',
+    label: 'Approved folders',
+    hint: 'Changes inside folders you approved this session apply without asking.',
+  },
+  {
+    id: 'full_vault',
+    label: 'Full vault',
+    hint: 'Changes anywhere in the vault apply without asking.',
+  },
+];
+
+export function AgentPanel(): React.JSX.Element {
+  const vault = useVault((s) => s.vault);
+  const transcript = useAgent((s) => s.transcript);
+  const proposals = useAgent((s) => s.proposals);
+  const running = useAgent((s) => s.running);
+  const pending = useAgent((s) => s.pending);
+  const mode = useAgent((s) => s.mode);
+  const providers = useAgent((s) => s.providers);
+  const providerId = useAgent((s) => s.providerId);
+  const error = useAgent((s) => s.error);
+  const [draft, setDraft] = useState('');
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!vault) return;
+    void useAgent.getState().init(vault.id);
+  }, [vault]);
+
+  useEffect(() => {
+    const node = scroller.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [transcript, proposals, pending]);
+
+  const provider = useMemo(
+    () => providers.find((p) => p.id === providerId) ?? null,
+    [providers, providerId],
+  );
+
+  if (!vault)
+    return <div className="text-muted p-3 text-xs">Open a vault to use the assistant.</div>;
+
+  const send = (): void => {
+    const text = draft.trim();
+    if (text === '' || running) return;
+    setDraft('');
+    void useAgent.getState().send(vault.id, text);
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="border-line flex items-center gap-2 border-b px-3 py-2">
+        <Sparkles size={14} aria-hidden className="text-accent" />
+        <h2 className="text-ink flex-1 text-xs font-semibold">Assistant</h2>
+        <label className="sr-only" htmlFor="agent-provider">
+          Provider
+        </label>
+        <select
+          id="agent-provider"
+          className="border-line bg-sunken text-muted rounded-nb border px-1 py-0.5 text-[11px]"
+          value={providerId ?? ''}
+          onChange={(e) => useAgent.getState().setProvider(e.target.value)}
+        >
+          {providers.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+              {p.hasKey ? '' : ' (no key)'}
+            </option>
+          ))}
+        </select>
+      </header>
+
+      <ModeBar mode={mode} onChange={(next) => useAgent.getState().setMode(next)} />
+
+      <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+        {transcript.length === 0 ? (
+          <p className="text-muted text-xs leading-relaxed">
+            Ask about your vault. The assistant reads notes with tools and proposes changes you
+            review before anything is written.
+          </p>
+        ) : null}
+        {transcript.map((item) => (
+          <TranscriptRow key={item.id} item={item} />
+        ))}
+        {proposals.map((proposal) => (
+          <ProposalCard key={proposal.changeSet.id} proposal={proposal} vaultId={vault.id} />
+        ))}
+        {error ? (
+          <p className="text-danger border-danger bg-danger-soft rounded-nb border px-2 py-1 text-xs">
+            {error}
+          </p>
+        ) : null}
+      </div>
+
+      {pending ? <PermissionCard /> : null}
+
+      <form
+        className="border-line border-t p-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <div className="flex items-end gap-2">
+          <label className="sr-only" htmlFor="agent-input">
+            Message the assistant
+          </label>
+          <textarea
+            id="agent-input"
+            rows={2}
+            value={draft}
+            disabled={running}
+            placeholder={
+              provider?.hasKey === false
+                ? 'Add an API key in Settings → AI'
+                : 'Ask about your notes…'
+            }
+            className="border-line bg-raised text-ink rounded-nb min-h-[38px] flex-1 resize-y border px-2 py-1 text-xs"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          {running ? (
+            <button
+              type="button"
+              className="rounded-nb border-line text-muted hover:bg-hover nb-motion border p-2"
+              aria-label="Stop"
+              title="Stop"
+              onClick={() => useAgent.getState().cancel()}
+            >
+              <Square size={14} aria-hidden />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="rounded-nb bg-accent text-accent-text nb-motion p-2 disabled:opacity-50"
+              aria-label="Send"
+              title="Send"
+              disabled={draft.trim() === ''}
+            >
+              <Send size={14} aria-hidden />
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function ModeBar({
+  mode,
+  onChange,
+}: {
+  mode: PermissionMode;
+  onChange: (mode: PermissionMode) => void;
+}): React.JSX.Element {
+  const current = MODES.find((m) => m.id === mode) ?? MODES[1];
+  return (
+    <div className="border-line bg-sunken border-b px-3 py-1.5">
+      <label className="sr-only" htmlFor="agent-mode">
+        Permission mode
+      </label>
+      <div className="flex items-center gap-2">
+        <select
+          id="agent-mode"
+          className="border-line bg-raised text-ink rounded-nb border px-1 py-0.5 text-[11px]"
+          value={mode}
+          onChange={(e) => onChange(e.target.value as PermissionMode)}
+        >
+          {MODES.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <p className="text-muted flex-1 truncate text-[11px]" title={current?.hint}>
+          {current?.hint}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function TranscriptRow({ item }: { item: TranscriptItem }): React.JSX.Element | null {
+  switch (item.kind) {
+    case 'user':
+      return (
+        <div className="bg-selected text-ink rounded-nb ml-6 px-2 py-1.5 text-xs whitespace-pre-wrap">
+          {item.text}
+        </div>
+      );
+
+    case 'assistant':
+      return (
+        <div className="text-ink px-0.5 text-xs leading-relaxed whitespace-pre-wrap">
+          {item.text}
+          {item.complete ? null : (
+            <Loader2 size={12} aria-label="Thinking" className="ml-1 inline animate-spin" />
+          )}
+        </div>
+      );
+
+    case 'tool':
+      return <ToolCard item={item} />;
+
+    case 'error':
+      return (
+        <p className="text-danger flex items-start gap-1.5 px-0.5 text-xs">
+          <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
+          <span>{item.message}</span>
+        </p>
+      );
+
+    case 'permission':
+      return null;
+
+    default:
+      return null;
+  }
+}
+
+function ToolCard({
+  item,
+}: {
+  item: Extract<TranscriptItem, { kind: 'tool' }>;
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  const denied = item.status === 'denied';
+  const failed = item.status === 'error';
+  return (
+    <div
+      className={`rounded-nb border px-2 py-1 text-[11px] ${
+        denied
+          ? 'border-warning bg-warning-soft'
+          : failed
+            ? 'border-danger bg-danger-soft'
+            : 'border-line bg-sunken'
+      }`}
+    >
+      <button
+        type="button"
+        className="flex w-full items-center gap-1.5 text-left"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {item.status === 'running' ? (
+          <Loader2 size={12} aria-hidden className="animate-spin" />
+        ) : denied ? (
+          <Ban size={12} aria-hidden />
+        ) : failed ? (
+          <AlertTriangle size={12} aria-hidden />
+        ) : (
+          <Wrench size={12} aria-hidden />
+        )}
+        <span className="text-ink flex-1 truncate">{item.title}</span>
+        <ChevronDown size={12} aria-hidden className={`nb-motion ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && item.result !== undefined ? (
+        <pre className="text-muted mt-1 max-h-40 overflow-auto text-[10px] whitespace-pre-wrap">
+          {item.result}
+        </pre>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The permission card.
+ *
+ * Only ever shown for an `ask`. The reason text is the engine's; the buttons
+ * are the three answers it accepts. "Allow for this session" appears only when
+ * there is a folder to name, so the offer is always concrete.
+ */
+function PermissionCard(): React.JSX.Element | null {
+  const pending = useAgent((s) => s.pending);
+  if (!pending) return null;
+  const { prompt } = pending;
+  return (
+    <div
+      role="alertdialog"
+      aria-labelledby="perm-title"
+      aria-describedby="perm-reason"
+      className="border-accent bg-raised m-2 rounded-nb border p-2"
+    >
+      <h3 id="perm-title" className="text-ink flex items-center gap-1.5 text-xs font-semibold">
+        <CircleSlash size={13} aria-hidden className="text-accent" />
+        {prompt.title}
+      </h3>
+      <p id="perm-reason" className="text-muted mt-1 text-[11px]">
+        {prompt.reason}
+      </p>
+      {prompt.paths.length > 0 ? (
+        <ul className="text-muted mt-1 max-h-20 overflow-auto text-[10px]">
+          {prompt.paths.map((path) => (
+            <li key={path} className="truncate font-mono">
+              {path}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          className="rounded-nb bg-accent text-accent-text nb-motion px-2 py-1 text-[11px]"
+          onClick={() => useAgent.getState().answer({ kind: 'once' })}
+        >
+          Allow once
+        </button>
+        {prompt.suggestedFolder ? (
+          <button
+            type="button"
+            className="rounded-nb border-line text-ink hover:bg-hover nb-motion border px-2 py-1 text-[11px]"
+            onClick={() =>
+              useAgent.getState().answer({
+                kind: 'session_folder',
+                folder: prompt.suggestedFolder as string,
+              })
+            }
+          >
+            Allow {prompt.suggestedFolder} this session
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="rounded-nb border-line text-muted hover:bg-hover nb-motion border px-2 py-1 text-[11px]"
+          onClick={() => useAgent.getState().answer({ kind: 'deny' })}
+        >
+          Don’t allow
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ProposalCard({
+  proposal,
+  vaultId,
+}: {
+  proposal: PanelProposal;
+  vaultId: string;
+}): React.JSX.Element {
+  const [open, setOpen] = useState(true);
+  const { changeSet, status } = proposal;
+  return (
+    <div className="border-accent bg-sunken rounded-nb border">
+      <button
+        type="button"
+        className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <FileDiff size={13} aria-hidden className="text-accent" />
+        <span className="text-ink flex-1 truncate text-xs">{changeSet.summary}</span>
+        <span className="text-muted text-[10px]">
+          {proposal.ops} change{proposal.ops === 1 ? '' : 's'}
+        </span>
+      </button>
+      {open ? (
+        <div className="border-line border-t px-2 py-1.5">
+          <ul className="text-muted space-y-0.5 text-[10px]">
+            {changeSet.ops.map((op, index) => (
+              <li key={`${op.op}-${index}`} className="truncate font-mono">
+                {op.op === 'rename' ? `${op.op} ${op.from} → ${op.to}` : `${op.op} ${op.path}`}
+              </li>
+            ))}
+          </ul>
+          {proposal.error ? <p className="text-danger mt-1 text-[10px]">{proposal.error}</p> : null}
+          <div className="mt-2 flex gap-1.5">
+            {status === 'proposed' || status === 'failed' ? (
+              <button
+                type="button"
+                className="rounded-nb bg-accent text-accent-text nb-motion flex items-center gap-1 px-2 py-1 text-[11px]"
+                onClick={() => void useAgent.getState().apply(vaultId, changeSet.id)}
+              >
+                <Check size={12} aria-hidden />
+                Apply
+              </button>
+            ) : null}
+            {status === 'applied' ? (
+              <button
+                type="button"
+                className="rounded-nb border-line text-ink hover:bg-hover nb-motion flex items-center gap-1 border px-2 py-1 text-[11px]"
+                onClick={() => void useAgent.getState().undo(vaultId, changeSet.id)}
+              >
+                <Undo2 size={12} aria-hidden />
+                Undo
+              </button>
+            ) : null}
+            {status === 'undone' ? <span className="text-muted text-[10px]">Undone.</span> : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

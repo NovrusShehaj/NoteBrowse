@@ -1,0 +1,23 @@
+{
+  "name": "propose_rename",
+  "description": "Propose renaming or moving a note. Links to it are updated when the user applies the change set.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "from": {
+        "type": "string",
+        "description": "The note's current vault-relative path."
+      },
+      "to": {
+        "type": "string",
+        "description": "The new vault-relative path."
+      },
+      "summary": {
+        "type": "string",
+        "description": "One line describing why."
+      }
+    },
+    "required": ["from", "to"],
+    "additionalProperties": false
+  }
+}

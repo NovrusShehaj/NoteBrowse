@@ -107,7 +107,7 @@ jobs:
         run: bash scripts/build-sidecar.sh ${{ matrix.target }}
 
       - name: Bundle the app
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

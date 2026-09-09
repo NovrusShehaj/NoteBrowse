@@ -55,10 +55,12 @@ const ALLOWED_HEADERS: &[&str] = &[
     "anthropic-version",
     "authorization",
     "content-type",
+    "http-referer",
     "openai-beta",
     "openai-organization",
     "openai-project",
     "x-api-key",
+    "x-title",
 ];
 
 /// What the webview asks for.
@@ -314,6 +316,76 @@ fn keychain_secret(provider_id: &str) -> CommandResult<String> {
     }
 }
 
+/// A probe deliberately returns no provider-controlled body, headers, or URL.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct NetProbeResult {
+    pub ok: bool,
+    pub status: u16,
+    pub code: String,
+    pub message: String,
+}
+
+fn probe_status(status: u16) -> NetProbeResult {
+    let (code, message) = match status {
+        200..=299 => ("ok", "Connection succeeded.".to_string()),
+        401 | 403 => ("auth", "The provider rejected the API key.".into()),
+        429 => (
+            "rate_limit",
+            "The provider is rate limiting this key.".into(),
+        ),
+        500..=599 => (
+            "overloaded",
+            "The provider is having trouble right now.".into(),
+        ),
+        300..=399 => (
+            "redirect",
+            "The provider redirected the request, which NoteBrowse does not follow.".into(),
+        ),
+        _ => (
+            "invalid_request",
+            format!("The provider refused the request ({status})."),
+        ),
+    };
+    NetProbeResult {
+        ok: code == "ok",
+        status,
+        code: code.into(),
+        message,
+    }
+}
+
+async fn probe_response(prepared: Prepared) -> CommandResult<NetProbeResult> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| CommandError::new("network", describe_transport_error(e)))?;
+    let mut builder = client.post(&prepared.url).body(prepared.body);
+    for (name, value) in prepared.headers {
+        builder = builder.header(name, value);
+    }
+    match builder.send().await {
+        Ok(response) => Ok(probe_status(response.status().as_u16())),
+        Err(error) => Ok(NetProbeResult {
+            ok: false,
+            status: 0,
+            code: "network".into(),
+            message: describe_transport_error(error),
+        }),
+    }
+}
+
+#[tauri::command]
+pub async fn net_probe(
+    state: State<'_, AppState>,
+    request: NetRequest,
+) -> CommandResult<NetProbeResult> {
+    let prepared = prepare(&providers::load(&state.paths), &request, keychain_secret)?;
+    probe_response(prepared).await
+}
+
 /// Send one request and stream the response back over `channel`.
 ///
 /// Returns when the stream ends. Cancellation is out-of-band, via
@@ -439,7 +511,7 @@ fn describe_transport_error(error: reqwest::Error) -> String {
     } else if error.is_redirect() {
         "The provider redirected the request, which NoteBrowse does not follow.".into()
     } else {
-        format!("The request failed: {error}")
+        "The provider request failed.".into()
     }
 }
 
@@ -454,6 +526,58 @@ mod tests {
     use super::*;
     use crate::providers::ProviderKind;
 
+    #[tokio::test]
+    async fn probe_drops_body_headers_and_does_not_follow_redirects() {
+        use std::io::{Read, Write};
+        for status in [200, 401, 403, 302] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut input = [0; 4096];
+                let _ = stream.read(&mut input).unwrap();
+                write!(stream, "HTTP/1.1 {status} Test\r\nContent-Length: 14\r\nX-Secret: hidden-header\r\nLocation: http://127.0.0.1:1/leak\r\nConnection: close\r\n\r\nhidden-content").unwrap();
+            });
+            let result = probe_response(Prepared {
+                url: format!("http://{address}/"),
+                headers: vec![("authorization".into(), "private-test-value".into())],
+                body: "{}".into(),
+            })
+            .await
+            .unwrap();
+            server.join().unwrap();
+            assert_eq!(result.status, status);
+            assert_eq!(result.ok, status == 200);
+            let json = serde_json::to_string(&result).unwrap();
+            for forbidden in [
+                "hidden-content",
+                "hidden-header",
+                "private-test-value",
+                "authorization",
+                "Location",
+            ] {
+                assert!(!json.contains(forbidden));
+            }
+            if status == 401 || status == 403 {
+                assert_eq!(result.code, "auth");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn probe_transport_errors_are_safe() {
+        let result = probe_response(Prepared {
+            url: "http://127.0.0.1:1/?sensitive-query".into(),
+            headers: vec![],
+            body: String::new(),
+        })
+        .await
+        .unwrap();
+        assert!(!result.ok);
+        assert_eq!(result.code, "network");
+        assert!(!result.message.contains("sensitive-query"));
+    }
+
     fn anthropic() -> Provider {
         Provider {
             id: "anthropic".into(),
@@ -462,6 +586,7 @@ mod tests {
             base_url: "https://api.anthropic.com".into(),
             model: "claude-sonnet-5".into(),
             has_key: true,
+            key_hint: None,
         }
     }
 
@@ -473,6 +598,7 @@ mod tests {
             base_url: "https://api.openai.com".into(),
             model: "gpt-5".into(),
             has_key: true,
+            key_hint: None,
         }
     }
 
@@ -687,6 +813,24 @@ mod tests {
     }
 
     #[test]
+    fn openrouter_attribution_headers_are_allowed() {
+        let recorder = Recorder::new();
+        prepare(
+            &[anthropic()],
+            &request(
+                "https://api.anthropic.com/v1/messages",
+                &[
+                    ("x-api-key", "{{secret:anthropic}}"),
+                    ("http-referer", "https://example.com"),
+                    ("x-title", "NoteBrowse"),
+                ],
+            ),
+            recorder.f(),
+        )
+        .expect("OpenRouter attribution headers are on the allowlist");
+    }
+
+    #[test]
     fn another_providers_credential_cannot_be_borrowed() {
         let recorder = Recorder::new();
         let error = refusal(
@@ -816,6 +960,7 @@ mod tests {
             base_url: "https://models.internal.example:8443".into(),
             model: "llama".into(),
             has_key: false,
+            key_hint: None,
         };
         let recorder = Recorder::new();
         let mut req = request(

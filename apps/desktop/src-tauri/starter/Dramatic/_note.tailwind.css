@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+
+.nb-note {
+  background: radial-gradient(circle at top, #1e1b4b, #0f172a 55%);
+  color: #e2e8f0;
+  min-height: 100vh;
+  padding: 3rem 1.5rem;
+}
+
+.nb-note h1 {
+  font-size: 3rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  background: linear-gradient(90deg, #c4b5fd, #67e8f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

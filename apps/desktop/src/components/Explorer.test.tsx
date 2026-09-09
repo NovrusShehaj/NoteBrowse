@@ -20,6 +20,7 @@ vi.mock('@/ipc/commands', () => ({
   saveDraft: vi.fn(async () => undefined),
   clearDraft: vi.fn(async () => undefined),
   setDraftForPreview: vi.fn(async () => undefined),
+  recentNotes: vi.fn(async () => []),
 }));
 
 const ipc = await import('@/ipc/commands');

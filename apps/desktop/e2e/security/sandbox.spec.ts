@@ -236,3 +236,23 @@ test.describe('folder styles cannot reach the application (NB-034)', () => {
     expect(background).not.toBe('rgb(255, 0, 0)');
   });
 });
+
+test('parent appearance controls preview palette and typography', async ({ page }) => {
+  await openCase(page, 'markdown-injection');
+  const frame = page.frameLocator('#preview');
+  await expect(frame.locator('body')).toBeVisible();
+  for (const [scheme, background] of [
+    ['light', 'rgb(253, 252, 250)'],
+    ['dark', 'rgb(23, 23, 26)'],
+    ['hc', 'rgb(0, 0, 0)'],
+  ]) {
+    await page.evaluate((value) => {
+      document
+        .querySelector<HTMLIFrameElement>('#preview')
+        ?.contentWindow?.postMessage({ type: 'nb:theme', scheme: value, fontSize: 32 }, '*');
+    }, scheme);
+    await expect(frame.locator('html')).toHaveAttribute('data-theme', scheme!);
+    await expect(frame.locator('body')).toHaveCSS('font-size', '32px');
+    await expect(frame.locator('body')).toHaveCSS('background-color', background!);
+  }
+});

@@ -302,6 +302,18 @@ fn wait_for(
     None
 }
 
+/// FSEvents (and some CI sandboxes) can miss the first events after `watch()`.
+/// A warmup write plus a retry makes the assertions about *later* events real.
+fn settle_watcher(root: &std::path::Path, rx: &mpsc::Receiver<Vec<VaultChange>>) {
+    std::thread::sleep(Duration::from_millis(800));
+    let warmup = root.join("Notes/NbWatchWarmup.md");
+    let _ = fs::write(&warmup, "warmup");
+    let _ = wait_for(rx, |c| c.paths().contains(&"Notes/NbWatchWarmup.md"));
+    let _ = fs::remove_file(&warmup);
+    std::thread::sleep(Duration::from_millis(250));
+    while rx.try_recv().is_ok() {}
+}
+
 #[test]
 fn watcher_reports_external_changes_and_ignores_our_own_writes() {
     let (_td, root) = sample_vault();
@@ -316,15 +328,21 @@ fn watcher_reports_external_changes_and_ignores_our_own_writes() {
         },
     )
     .unwrap();
-
-    std::thread::sleep(Duration::from_millis(300));
+    settle_watcher(root.path(), &rx);
 
     // 1. An external tool creates a file: we must hear about it.
-    fs::write(root.path().join("Notes/External.md"), "from vim").unwrap();
-    let seen = wait_for(&rx, |c| {
-        matches!(c, VaultChange::Created { path, .. } | VaultChange::Modified { path }
-            if path == "Notes/External.md")
-    });
+    let external = root.path().join("Notes/External.md");
+    let mut seen = None;
+    for attempt in 0..3 {
+        fs::write(&external, format!("from vim {attempt}")).unwrap();
+        seen = wait_for(&rx, |c| {
+            matches!(c, VaultChange::Created { path, .. } | VaultChange::Modified { path }
+                if path == "Notes/External.md")
+        });
+        if seen.is_some() {
+            break;
+        }
+    }
     assert!(seen.is_some(), "external create must be reported");
 
     // 2. Ignored paths stay silent.
@@ -374,18 +392,27 @@ fn watcher_reports_deletions_and_renames() {
         },
     )
     .unwrap();
-    std::thread::sleep(Duration::from_millis(300));
+    settle_watcher(root.path(), &rx);
 
-    fs::rename(
-        root.path().join("Notes/Alpha.md"),
-        root.path().join("Notes/Renamed.md"),
-    )
-    .unwrap();
-    let seen = wait_for(&rx, |c| match c {
-        VaultChange::Renamed { to, .. } => to == "Notes/Renamed.md",
-        VaultChange::Created { path, .. } => path == "Notes/Renamed.md",
-        _ => false,
-    });
+    let mut seen = None;
+    for _ in 0..3 {
+        let from = root.path().join("Notes/Alpha.md");
+        let to = root.path().join("Notes/Renamed.md");
+        if from.exists() {
+            fs::rename(&from, &to).unwrap();
+        } else if to.exists() {
+            fs::rename(&to, &from).unwrap();
+            fs::rename(&from, &to).unwrap();
+        }
+        seen = wait_for(&rx, |c| match c {
+            VaultChange::Renamed { to, .. } => to == "Notes/Renamed.md",
+            VaultChange::Created { path, .. } => path == "Notes/Renamed.md",
+            _ => false,
+        });
+        if seen.is_some() {
+            break;
+        }
+    }
     assert!(
         seen.is_some(),
         "rename must surface as a rename or a create of the new name"

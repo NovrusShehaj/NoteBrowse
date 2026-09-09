@@ -102,6 +102,30 @@
       return String(value);
     }
   }
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
+    const data = event.data;
+    if (data?.type === "nb:theme") {
+      if (!["light", "dark", "hc"].includes(String(data.scheme)) || typeof data.scheme !== "string" || typeof data.fontSize !== "number" || !Number.isFinite(data.fontSize))
+        return;
+      document.documentElement.dataset["theme"] = data.scheme;
+      document.documentElement.style.colorScheme = data.scheme === "hc" ? "dark" : data.scheme;
+      document.documentElement.style.setProperty(
+        "--nb-preview-font-size",
+        `${Math.min(32, Math.max(9, data.fontSize))}px`
+      );
+      return;
+    }
+    if (!data || data.type !== "nb:scroll-to") return;
+    if (typeof data.heading === "string" && data.heading !== "") {
+      document.getElementById(data.heading)?.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (typeof data.ratio === "number" && Number.isFinite(data.ratio)) {
+      const scrollable = Math.max(1, document.body.scrollHeight - window.innerHeight);
+      window.scrollTo(0, Math.min(1, Math.max(0, data.ratio)) * scrollable);
+    }
+  });
   window.setInterval(() => post({ type: "nb:heartbeat", path: config.path }), 2e3);
   post({
     type: "nb:ready",

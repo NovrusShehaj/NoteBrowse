@@ -111,6 +111,13 @@
     transition-timing-function: cubic-bezier(0.2, 0, 0.2, 1);
   }
 
+  [data-motion='reduce'] *,
+  [data-motion='reduce'] {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .nb-motion,
     * {

@@ -17,3 +17,19 @@ export function onVaultChanged(handler: (event: VaultChangedEvent) => void): Pro
     handler(e.payload);
   });
 }
+
+/** Await settings persistence before permitting the native window to close. */
+export async function onSettingsClose(handler: () => Promise<void>): Promise<UnlistenFn> {
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  const stopQuit = await listen('settings:close', () => {
+    void handler();
+  });
+  const stopClose = await getCurrentWindow().onCloseRequested(async (event) => {
+    event.preventDefault();
+    await handler();
+  });
+  return () => {
+    stopQuit();
+    stopClose();
+  };
+}

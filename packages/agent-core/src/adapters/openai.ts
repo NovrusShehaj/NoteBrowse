@@ -1,17 +1,17 @@
 /**
  * OpenAI-compatible Chat Completions adapter.
  *
- * Wire format: `POST {baseUrl}/v1/chat/completions` with `stream: true`,
- * authenticated with `Authorization: Bearer …`. The response is
- * `text/event-stream` carrying unnamed frames whose data is a chunk object,
- * terminated by the literal frame `data: [DONE]`.
+ * Wire format: `POST` to the chat-completions path derived from `baseUrl`
+ * with `stream: true`, authenticated with `Authorization: Bearer …`. The
+ * response is `text/event-stream` carrying unnamed frames whose data is a
+ * chunk object, terminated by the literal frame `data: [DONE]`.
  *
- * "Compatible" covers a lot of ground — OpenAI itself, Ollama, LM Studio,
- * OpenRouter, vLLM, and most self-hosted servers — which is exactly why this
- * adapter is defensive about the shape it gets back. Several of those servers
- * omit `id` on the first tool-call delta, send `finish_reason` on a chunk with
- * no choices, or never send usage at all. Each of those is handled rather than
- * assumed away.
+ * "Compatible" covers a lot of ground — OpenAI itself, Gemini's OpenAI
+ * compatibility surface, OpenRouter, Ollama, LM Studio, vLLM, and most
+ * self-hosted servers — which is exactly why this adapter is defensive about
+ * the shape it gets back. Several of those servers omit `id` on the first
+ * tool-call delta, send `finish_reason` on a chunk with no choices, or never
+ * send usage at all. Each of those is handled rather than assumed away.
  *
  * The base URL is whatever the user configured, and the Rust gateway pins the
  * request to that host. As with the Anthropic adapter, the credential is a
@@ -64,17 +64,39 @@ function buildRequest(input: ProviderRequestInput): GatewayRequest {
   }
   if (temperature !== undefined) body['temperature'] = temperature;
 
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    accept: 'text/event-stream',
+    authorization: `Bearer ${secretPlaceholder(provider.id)}`,
+  };
+  // OpenRouter ranks apps that send these; they are optional and carry no secret.
+  if (provider.id === 'openrouter') {
+    headers['http-referer'] = 'https://github.com/NovrusShehaj/NoteBrowse';
+    headers['x-title'] = 'NoteBrowse';
+  }
+
   return {
     providerId: provider.id,
-    url: `${provider.baseUrl.replace(/\/+$/, '')}/v1/chat/completions`,
+    url: chatCompletionsUrl(provider.baseUrl),
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      accept: 'text/event-stream',
-      authorization: `Bearer ${secretPlaceholder(provider.id)}`,
-    },
+    headers,
     body: JSON.stringify(body),
   };
+}
+
+/**
+ * Chat Completions path for an OpenAI-compatible base URL.
+ *
+ * OpenAI itself is `https://api.openai.com` → `/v1/chat/completions`. Some
+ * hosts already include `/v1` (OpenRouter) or an OpenAI-compat prefix
+ * (Gemini's `…/v1beta/openai`); appending `/v1/chat/completions` again would
+ * 404. A self-hosted prefix like `/api` still needs the `/v1` segment.
+ */
+function chatCompletionsUrl(baseUrl: string): string {
+  const base = baseUrl.replace(/\/+$/, '');
+  if (base.endsWith('/chat/completions')) return base;
+  if (/(?:\/v1|\/openai)$/i.test(base)) return `${base}/chat/completions`;
+  return `${base}/v1/chat/completions`;
 }
 
 function systemPrompt(system: string, messages: ModelMessage[]): string {

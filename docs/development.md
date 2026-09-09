@@ -5,7 +5,7 @@
 | Tool | Version                                                        |
 | ---- | -------------------------------------------------------------- |
 | Node | 22                                                             |
-| pnpm | 10 (via `packageManager` in `package.json`)                    |
+| pnpm | 11.20.0 (via `packageManager` in `package.json`)               |
 | Rust | stable, per `rust-toolchain.toml`, with `rustfmt` and `clippy` |
 
 Tauri needs platform dependencies. On Debian or Ubuntu:
@@ -22,7 +22,7 @@ WebView2 (present on Windows 11).
 
 ```bash
 pnpm install
-pnpm tauri dev
+pnpm dev
 ```
 
 `NB_DEVTOOLS=1` opens the webview devtools on start in a debug build.
@@ -31,11 +31,11 @@ is useful when you want a scratch vault to have a scratch index.
 
 ## The quality gates
 
-These are the same four commands CI runs, and the same four to run before a
-commit:
+Run these quality gates before a commit:
 
 ```bash
 pnpm check                                          # format, lint, typecheck, unit tests
+cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 pnpm --filter @notebrowse/desktop exec playwright test
@@ -92,8 +92,12 @@ cargo run -q -p nb-core --example preview_fixtures
 
 ```bash
 bash scripts/build-sidecar.sh    # the MCP server, named for the target triple
-pnpm tauri build
+pnpm --filter @notebrowse/desktop exec tauri build --config src-tauri/tauri.bundle.conf.json
 ```
+
+`externalBin` lives in `tauri.bundle.conf.json` rather than the base config, so
+ordinary `cargo test` / clippy runs do not require the sidecar. Passing
+`--config` is what actually copies `notebrowse-mcp` into the bundle.
 
 Tauri resolves the `externalBin` entry by appending the target triple, so the
 sidecar must be at `apps/desktop/src-tauri/binaries/notebrowse-mcp-<triple>`.
@@ -107,19 +111,35 @@ checks the tag against `tauri.conf.json`'s version and fails if they disagree.
 
 **macOS.** Running `target/debug/notebrowse-app` directly shows "web content
 process terminated" — the raw binary is not a bundle, so the webview cannot find
-the app's resources. Use `pnpm tauri dev` for development and `pnpm tauri build`
+the app's resources. Use `pnpm dev` for development and
+`pnpm --filter @notebrowse/desktop exec tauri build --config src-tauri/tauri.bundle.conf.json`
 for a `.app`.
 
 **Windows.** The path tests cover reserved names and trailing dots on every
 platform, but rename semantics genuinely differ; CI runs the Rust suite on all
 three.
 
-**Linux.** Preview rendering goes through WebKitGTK, which is a different engine
-from the WebView2 and WKWebView the other platforms use. The security suite does
-not exercise it: it runs in Chromium on Linux in CI, so what it proves is that
-the CSP, the sandbox attribute, and the sanitiser are right — not that a given
-embedded WebView enforces them. Verifying that needs a driver against a real
-build on each platform, which is not wired up yet.
+**Linux.** Preview rendering goes through WebKitGTK. The Playwright security
+suite runs in Chromium by default, and on CI also in Playwright's WebKit
+engine (`NB_WEBKIT=1`). That proves CSP, sandbox attributes, and the sanitiser
+on a WebKit engine. It is not a packaged Tauri window.
+
+### macOS preview isolation checklist (NB-024)
+
+Run `pnpm dev`, open a vault that contains a hostile HTML note (or copy
+`apps/desktop/e2e/security/fixtures/` into one), and in the preview:
+
+1. Trust level **Static**: scripts and inline handlers do not run (no beacon,
+   no `alert`).
+2. From the application console (not the preview), `iframe.contentDocument`
+   is `null` and reading `iframe.contentWindow.location` throws.
+3. In the preview console, `window.__TAURI_INTERNALS__` is `undefined`.
+4. Raise trust to **Scripts**: the positive-control beacon in the fixture
+   _does_ fire, still without reaching the app origin or Tauri IPC.
+5. Confirm the iframe's `sandbox` attribute never includes `allow-same-origin`.
+
+An MCP write is a normal filesystem write. `cargo test -p nb-mcp --test watcher_bridge`
+checks that `write_note` is visible to the same `VaultWatcher` the app uses.
 
 ## Conventions
 
@@ -131,3 +151,11 @@ build on each platform, which is not wired up yet.
   Write the test that tries to get past it.
 - **Don't weaken a failing test** to match an implementation. If the test is
   asserting the right property, fix the implementation.
+
+Settings tests cover live OS theme changes, appearance CSS variables, canonical
+host replies, and debounced writes. The native close handshake flushes pending
+settings before `app_finish_close` destroys the window. Startup creates the
+configured window in Rust so a document-start theme script runs before React;
+the renderer CSP is unchanged. Probe tests use local recorders, never live
+provider credentials. The app accessibility harness mocks key status/hints and
+`net_probe` without storing raw keys.

@@ -49,7 +49,7 @@ over the Model Context Protocol, read-only by default.
 
 ```bash
 pnpm install
-pnpm tauri dev
+pnpm dev
 ```
 
 Open or create a vault when the window appears. Any folder works; NoteBrowse
@@ -59,7 +59,7 @@ adds a `.notebrowse/` directory for its own settings and touches nothing else.
 
 ```bash
 bash scripts/build-sidecar.sh    # the MCP server, bundled with the app
-pnpm tauri build
+pnpm --filter @notebrowse/desktop exec tauri build --config src-tauri/tauri.bundle.conf.json
 ```
 
 ## Development
@@ -84,6 +84,7 @@ platform notes.
 | [Vault format](docs/vault-format.md)       | What a vault contains, and the conventions agents should follow |
 | [AI integration](docs/ai-integration.md)   | The assistant, the MCP server, client configuration             |
 | [Development](docs/development.md)         | Toolchain, commands, tests, platform notes                      |
+| [Contributing](docs/CONTRIBUTING.md)       | How to set up a clone and land a change                         |
 | [Shortcuts](docs/shortcuts.md)             | Keyboard reference                                              |
 | [Troubleshooting](docs/troubleshooting.md) | When something goes wrong                                       |
 | [ADRs](docs/adr/)                          | Why the load-bearing decisions were made                        |

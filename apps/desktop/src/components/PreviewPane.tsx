@@ -26,6 +26,10 @@ interface Props {
   path: string;
   /** Changes whenever the note's content changed, to refresh the frame. */
   contentKey: string;
+  /** Editor scroll ratio (0–1) to apply in the preview. */
+  scrollRatio?: number | null;
+  /** Preview reported a scroll; used to drive the editor. */
+  onPreviewScroll?: (ratio: number) => void;
 }
 
 const MAX_CONSOLE_ENTRIES = 200;
@@ -39,7 +43,13 @@ const MAX_CONSOLE_ENTRIES = 200;
  * a trusted note that wedges itself cannot be interrupted from outside, so the
  * only honest remedy is to take its frame away.
  */
-export function PreviewPane({ vaultId, path, contentKey }: Props): React.JSX.Element {
+export function PreviewPane({
+  vaultId,
+  path,
+  contentKey,
+  scrollRatio,
+  onPreviewScroll,
+}: Props): React.JSX.Element {
   const [manualReloads, setManualReloads] = useState(0);
   const [contentTick, setContentTick] = useState(0);
   const [entries, setEntries] = useState<ConsoleEntry[]>([]);
@@ -231,6 +241,8 @@ export function PreviewPane({ vaultId, path, contentKey }: Props): React.JSX.Ele
           onNavigate={navigate}
           onHeartbeat={onHeartbeat}
           stopped={stopped}
+          scrollRatio={scrollRatio}
+          onScroll={onPreviewScroll}
         />
       </div>
 

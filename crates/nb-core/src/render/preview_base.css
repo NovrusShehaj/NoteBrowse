@@ -4,32 +4,82 @@
    resorting to !important. */
 
 :root {
-  color-scheme: light dark;
-  --nb-p-bg: light-dark(#fdfcfa, #17171a);
-  --nb-p-text: light-dark(#1c1b1a, #ececef);
-  --nb-p-muted: light-dark(#5c5952, #a3a3ab);
-  --nb-p-subtle: light-dark(#85817a, #7c7c85);
-  --nb-p-line: light-dark(#e4e0d8, #303036);
-  --nb-p-accent: light-dark(#4338ca, #a5b4fc);
-  --nb-p-code-bg: light-dark(#f4f2ee, #1e1e22);
-  --nb-p-quote: light-dark(#f7f5f1, #1c1c20);
-  --nb-p-mark: light-dark(#fef0c7, #3a2410);
+  --nb-p-syntax-comment: #6a737d;
+  --nb-p-syntax-string: #0a7d55;
+  --nb-p-syntax-number: #b45309;
+  --nb-p-syntax-keyword: #9333ea;
+  --nb-p-syntax-function: #1d4ed8;
+  --nb-p-syntax-variable: #1c1b1a;
+  --nb-p-syntax-tag: #b91c1c;
+  --nb-p-syntax-invalid: #b42318;
+  color-scheme: light;
+  --nb-p-bg: #fdfcfa;
+  --nb-p-text: #1c1b1a;
+  --nb-p-muted: #5c5952;
+  --nb-p-subtle: #85817a;
+  --nb-p-line: #e4e0d8;
+  --nb-p-accent: #4338ca;
+  --nb-p-code-bg: #f4f2ee;
+  --nb-p-quote: #f7f5f1;
+  --nb-p-mark: #fef0c7;
   --nb-font-sans:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
     sans-serif;
   --nb-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 }
 
+:root[data-theme='dark'] {
+  --nb-p-syntax-comment: #a3a3ab;
+  --nb-p-syntax-string: #7ee2b8;
+  --nb-p-syntax-number: #f5b971;
+  --nb-p-syntax-keyword: #d8b4fe;
+  --nb-p-syntax-function: #93c5fd;
+  --nb-p-syntax-variable: #ececef;
+  --nb-p-syntax-tag: #fca5a5;
+  --nb-p-syntax-invalid: #fda29b;
+  color-scheme: dark;
+  --nb-p-bg: #17171a;
+  --nb-p-text: #ececef;
+  --nb-p-muted: #a3a3ab;
+  --nb-p-subtle: #a3a3ab;
+  --nb-p-line: #303036;
+  --nb-p-accent: #a5b4fc;
+  --nb-p-code-bg: #1e1e22;
+  --nb-p-quote: #1c1c20;
+  --nb-p-mark: #3a2410;
+}
+
+:root[data-theme='hc'] {
+  --nb-p-syntax-comment: #fff;
+  --nb-p-syntax-string: #fff;
+  --nb-p-syntax-number: #fff;
+  --nb-p-syntax-keyword: #fff;
+  --nb-p-syntax-function: #fff;
+  --nb-p-syntax-variable: #fff;
+  --nb-p-syntax-tag: #fff;
+  --nb-p-syntax-invalid: #fff;
+  color-scheme: dark;
+  --nb-p-bg: #000;
+  --nb-p-text: #fff;
+  --nb-p-muted: #eee;
+  --nb-p-subtle: #ddd;
+  --nb-p-line: #fff;
+  --nb-p-accent: #ffff00;
+  --nb-p-code-bg: #000;
+  --nb-p-quote: #000;
+  --nb-p-mark: #333;
+}
+
 html {
   background: var(--nb-p-bg);
 }
 
-body.nb-preview-body {
+:where(body.nb-preview-body) {
   margin: 0;
   background: var(--nb-p-bg);
   color: var(--nb-p-text);
   font-family: var(--nb-font-sans);
-  font-size: 16px;
+  font-size: var(--nb-preview-font-size, 14px);
   line-height: 1.7;
   -webkit-text-size-adjust: 100%;
 }
@@ -229,39 +279,39 @@ body.nb-preview-body {
 /* syntect class-based highlighting (prefix nbhl-) */
 .nb-note .nbhl-comment,
 .nb-note .nbhl-punctuation.nbhl-definition.nbhl-comment {
-  color: light-dark(#6a737d, #7b8290);
+  color: var(--nb-p-syntax-comment);
   font-style: italic;
 }
 .nb-note .nbhl-string,
 .nb-note .nbhl-string.nbhl-quoted {
-  color: light-dark(#0a7d55, #7ee2b8);
+  color: var(--nb-p-syntax-string);
 }
 .nb-note .nbhl-constant.nbhl-numeric,
 .nb-note .nbhl-constant {
-  color: light-dark(#b45309, #f5b971);
+  color: var(--nb-p-syntax-number);
 }
 .nb-note .nbhl-keyword,
 .nb-note .nbhl-storage {
-  color: light-dark(#9333ea, #d8b4fe);
+  color: var(--nb-p-syntax-keyword);
 }
 .nb-note .nbhl-entity.nbhl-name.nbhl-function,
 .nb-note .nbhl-support.nbhl-function {
-  color: light-dark(#1d4ed8, #93c5fd);
+  color: var(--nb-p-syntax-function);
 }
 .nb-note .nbhl-entity.nbhl-name.nbhl-type,
 .nb-note .nbhl-support.nbhl-type,
 .nb-note .nbhl-support.nbhl-class {
-  color: light-dark(#b45309, #fbbf24);
+  color: var(--nb-p-syntax-number);
 }
 .nb-note .nbhl-variable {
-  color: light-dark(#1c1b1a, #ececef);
+  color: var(--nb-p-syntax-variable);
 }
 .nb-note .nbhl-entity.nbhl-name.nbhl-tag {
-  color: light-dark(#b91c1c, #fca5a5);
+  color: var(--nb-p-syntax-tag);
 }
 .nb-note .nbhl-entity.nbhl-other.nbhl-attribute-name {
-  color: light-dark(#9333ea, #d8b4fe);
+  color: var(--nb-p-syntax-keyword);
 }
 .nb-note .nbhl-invalid {
-  color: light-dark(#b42318, #fda29b);
+  color: var(--nb-p-syntax-invalid);
 }

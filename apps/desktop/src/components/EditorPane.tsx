@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { Columns2, Eye, FileCode2 } from 'lucide-react';
 
@@ -6,8 +6,11 @@ import { CodeEditor } from '@/components/CodeEditor';
 import { ConflictBanner } from '@/components/ConflictBanner';
 import { PreviewPane } from '@/components/PreviewPane';
 import * as ipc from '@/ipc/commands';
+import { describeError } from '@/ipc/error';
 import { isHtml, isMarkdown } from '@/lib/paths';
+import { tagCompletionSource } from '@/lib/tag-complete';
 import { wikilinkCompletionSource } from '@/lib/wikilink-complete';
+import { toast } from '@/lib/toast';
 import { useSettings } from '@/stores/settings';
 import { useTabs, type ViewMode } from '@/stores/tabs';
 import { useVault } from '@/stores/vault';
@@ -28,12 +31,42 @@ export function EditorPane(): React.JSX.Element {
   // `[[` offers the notes the index already knows about, so a link is far more
   // likely to resolve than one typed from memory.
   const vaultId = vault?.id ?? null;
+  const [previewScroll, setPreviewScroll] = useState<number | null>(null);
+  const [editorScroll, setEditorScroll] = useState<number | null>(null);
   const completions = useMemo(
     () =>
       vaultId === null
         ? []
-        : [wikilinkCompletionSource((query) => ipc.suggestNotes(vaultId, query, 20))],
+        : [
+            wikilinkCompletionSource((query) => ipc.suggestNotes(vaultId, query, 20)),
+            tagCompletionSource(() => ipc.tags(vaultId)),
+          ],
     [vaultId],
+  );
+
+  const insertAttachment = useCallback(
+    async (files: File[]) => {
+      if (!vault || !activePath) return;
+      const images = files.filter((f) => f.type.startsWith('image/'));
+      if (images.length === 0) return;
+      const buffer = useTabs.getState().buffers[activePath];
+      if (!buffer) return;
+      let next = buffer.content;
+      for (const file of images) {
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const rel = await ipc.importAttachment(vault.id, file.name, Array.from(bytes));
+          const snippet = isMarkdown(activePath)
+            ? `![${file.name}](${rel})`
+            : `<img src="${rel}" alt="${file.name}" />`;
+          next = `${next}${next.endsWith('\n') || next === '' ? '' : '\n'}${snippet}\n`;
+        } catch (error) {
+          toast.error(describeError(error));
+        }
+      }
+      useTabs.getState().setContent(vault.id, activePath, next);
+    },
+    [vault, activePath],
   );
 
   if (!activePath || !buffer || !vault) {
@@ -81,6 +114,9 @@ export function EditorPane(): React.JSX.Element {
           useTabs.getState().setSelection(selection ? { path: activePath, ...selection } : null)
         }
         completions={completions}
+        onScrollRatio={setPreviewScroll}
+        scrollToRatio={editorScroll}
+        onDropFiles={(files) => void insertAttachment(files)}
       />
     </div>
   );
@@ -94,12 +130,23 @@ export function EditorPane(): React.JSX.Element {
       vaultId={vault.id}
       path={activePath}
       contentKey={buffer.content}
+      scrollRatio={previewScroll}
+      onPreviewScroll={setEditorScroll}
     />
   );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ConflictBanner path={activePath} />
+      {buffer.recoveredDraft ? (
+        <div
+          role="status"
+          className="border-line bg-warning-soft text-ink border-b px-3 py-1.5 text-[12px]"
+        >
+          Recovered unsaved text from before NoteBrowse quit. Save to keep it, or reload the file to
+          discard it.
+        </div>
+      ) : null}
       {buffer.readOnly ? (
         <div className="border-line bg-warning-soft text-ink border-b px-3 py-1.5 text-[12px]">
           This file is not UTF-8 text. It is shown as closely as possible and cannot be saved.

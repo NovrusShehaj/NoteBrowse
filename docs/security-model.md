@@ -74,6 +74,11 @@ Three trust levels, and the default is the first:
 | **Scripts** | the preview origin plus `'unsafe-inline'`             | still closed                               |
 | **Network** | as Scripts                                            | the domains the user named, and only those |
 
+Static frames grant `allow-scripts` only so the trusted nonce-bearing shim can
+receive appearance messages. Static's nonce-only CSP still refuses note-authored
+scripts and inline handlers. Forms, modals, network and same-origin access stay
+blocked; the hostile-script positive/negative controls cover this boundary.
+
 Details that were bugs before they were tests:
 
 - The CSP names the **explicit preview origin**, not `'self'`. In an opaque
@@ -112,8 +117,9 @@ asking the host, which validates the path like any other.
 
 Provider keys live in the operating system keychain. **No command returns one.**
 `secrets_has` answers a boolean; `secrets_set` and `secrets_delete` are
-write-only. There is no read path to the webview, so there is nothing to leak
-into component state, a screenshot, a crash report, or a log line.
+write-only. The unsaved password input is cleared after saving; there is no
+read path for persisted keys to the webview. Only a last-four `keyHint` may be
+stored in provider metadata; credentials of four characters or fewer have no hint.
 
 An adapter builds a request with a `{{secret:<providerId>}}` placeholder where
 the credential belongs. The Rust gateway then:
@@ -135,6 +141,14 @@ the credential belongs. The Rust gateway then:
 
 A rejected request never touches the keychain. The application's own CSP keeps
 `connect-src` closed to the internet, so this gateway is the only route out.
+
+`net_probe` uses the same `prepare()` host checks, header allowlist, and Rust-only
+keychain substitution as streaming requests. Its client sends POST, follows no
+redirects, and times out after ten seconds. Only status and fixed safe messages
+return to JavaScript; response bodies, headers, URLs and prepared credentials
+are discarded. It adds no renderer network capability or secret-read command.
+The xAI built-in is pinned to `https://api.x.ai/v1`, including after provider
+upserts and merges of older provider files.
 
 ## Agent permissions
 

@@ -49,6 +49,8 @@ export function Explorer(): React.JSX.Element {
   const [renaming, setRenaming] = useState<string | null>(null);
   const selectedRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const [indexRecents, setIndexRecents] = useState<string[]>([]);
+  const sessionRecents = useTabs((s) => s.recentNotes);
 
   /** The visible tree, flattened, so keyboard navigation is a list walk. */
   const rows = useMemo(() => {
@@ -64,6 +66,26 @@ export function Explorer(): React.JSX.Element {
     walk('', 0);
     return out;
   }, [dirs, expanded]);
+
+  useEffect(() => {
+    if (!vault) return;
+    void ipc
+      .recentNotes(vault.id, 8)
+      .then((rows) => setIndexRecents(rows.map((r) => r.path)))
+      .catch(() => setIndexRecents([]));
+  }, [vault, dirs]);
+
+  const recents = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const path of [...sessionRecents, ...indexRecents]) {
+      if (seen.has(path)) continue;
+      seen.add(path);
+      out.push(path);
+      if (out.length >= 8) break;
+    }
+    return out;
+  }, [sessionRecents, indexRecents]);
 
   const openEntry = useCallback(
     (entry: DirEntryInfo, pinned: boolean) => {
@@ -298,8 +320,31 @@ export function Explorer(): React.JSX.Element {
         </div>
       </div>
 
+      {recents.length > 0 ? (
+        <nav aria-label="Recent notes" className="border-line shrink-0 border-b px-2 py-1">
+          <p className="text-subtle px-1 pb-1 text-[10px] font-medium uppercase tracking-wide">
+            Recent notes
+          </p>
+          {recents.map((path) => (
+            <button
+              key={path}
+              type="button"
+              className="hover:bg-hover rounded-nb flex w-full items-center gap-1.5 px-1 py-0.5 text-left text-[12px] nb-motion"
+              onClick={() => {
+                if (!vault) return;
+                void useTabs.getState().openFile(vault.id, path, { pinned: true });
+              }}
+            >
+              <FileText size={12} className="text-subtle shrink-0" aria-hidden />
+              <span className="truncate">{basename(path)}</span>
+            </button>
+          ))}
+        </nav>
+      ) : null}
+
       {/* The tree owns a tab stop; arrow keys then move a roving focus between
-          rows, which is the ARIA tree pattern. */}
+          rows, which is the ARIA tree pattern. Recent notes sit above this
+          tree so they are not illegal children of role="tree". */}
       <div
         role="tree"
         aria-label="Vault files"

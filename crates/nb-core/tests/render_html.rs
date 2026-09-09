@@ -298,8 +298,8 @@ fn sandbox_attributes_never_grant_same_origin_or_popups_at_any_trust_level() {
     }
     assert_eq!(
         TrustLevel::Static.sandbox_attr(),
-        "",
-        "Static must grant nothing at all"
+        "allow-scripts",
+        "Static enables only the nonce-authorized shim; CSP refuses author scripts"
     );
     assert!(TrustLevel::Scripts.sandbox_attr().contains("allow-scripts"));
     assert!(TrustLevel::ScriptsAndNetwork

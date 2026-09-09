@@ -15,6 +15,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Tabs from '@radix-ui/react-tabs';
 import { AlertTriangle, Check, KeyRound, RotateCcw, Trash2, X } from 'lucide-react';
+import { adapterFor } from '@notebrowse/agent-core';
 import type { AuditEntry, Provider } from '@notebrowse/shared-types';
 
 import * as ipc from '@/ipc/commands';
@@ -22,8 +23,17 @@ import { describeError } from '@/ipc/error';
 import { bindingFromEvent, formatBinding, useCommands } from '@/lib/commands';
 import { toast } from '@/lib/toast';
 import { useAgent } from '@/stores/agent';
-import { useSettings } from '@/stores/settings';
+import { flushSettings, sanitizeFontFamily, useSettings } from '@/stores/settings';
 import { useVault } from '@/stores/vault';
+
+const BUILTIN_PROVIDER_IDS: ReadonlySet<string> = new Set([
+  'anthropic',
+  'openai',
+  'cursor',
+  'gemini',
+  'openrouter',
+  'xai',
+]);
 
 interface Props {
   open: boolean;
@@ -38,8 +48,21 @@ const THEMES = [
 ];
 
 export function Settings({ open, onOpenChange }: Props): React.JSX.Element {
+  useEffect(
+    () => () => {
+      void flushSettings().catch((error: unknown) => toast.error(describeError(error)));
+    },
+    [],
+  );
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next)
+          void flushSettings().catch((error: unknown) => toast.error(describeError(error)));
+        onOpenChange(next);
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/25" />
         <Dialog.Content
@@ -139,6 +162,7 @@ function Field({
 }
 
 function Appearance(): React.JSX.Element {
+  const [fontDraft, setFontDraft] = useState<string | null>(null);
   const settings = useSettings((s) => s.settings);
   const update = useSettings.getState().update;
   return (
@@ -159,7 +183,7 @@ function Appearance(): React.JSX.Element {
           </select>
         )}
       </Field>
-      <Field label="Editor font size" hint="points">
+      <Field label="Editor font size" hint="pixels; editor and preview only">
         {(id) => (
           <input
             id={id}
@@ -172,18 +196,80 @@ function Appearance(): React.JSX.Element {
           />
         )}
       </Field>
-      <Field label="Editor font family" hint="blank uses the system monospace font">
+      <Field label="Editor font preset">
+        {(id) => (
+          <select
+            id={id}
+            className="border-line bg-sunken text-ink rounded-nb border px-2 py-1 text-xs"
+            value={
+              [
+                '',
+                'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+                'ui-sans-serif, system-ui, sans-serif',
+              ].includes(settings.editorFontFamily)
+                ? settings.editorFontFamily
+                : 'custom'
+            }
+            onChange={(e) => {
+              if (e.target.value !== 'custom') {
+                setFontDraft(null);
+                void update({ editorFontFamily: e.target.value });
+              }
+            }}
+          >
+            <option value="">Platform Mono</option>
+            <option value="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+              System monospace
+            </option>
+            <option value="ui-sans-serif, system-ui, sans-serif">System UI / proportional</option>
+            <option value="custom">Custom installed font</option>
+          </select>
+        )}
+      </Field>
+      <Field label="Editor font family" hint="custom installed font; blank uses Platform Mono">
         {(id) => (
           <input
             id={id}
             type="text"
             className="border-line bg-sunken text-ink rounded-nb w-full border px-2 py-1 text-xs"
-            value={settings.editorFontFamily}
+            value={fontDraft ?? settings.editorFontFamily}
             placeholder="ui-monospace, SFMono-Regular, monospace"
-            onChange={(e) => void update({ editorFontFamily: e.target.value })}
+            maxLength={80}
+            onChange={(e) => {
+              setFontDraft(e.target.value);
+              void update({ editorFontFamily: sanitizeFontFamily(e.target.value) });
+            }}
+            onBlur={() => setFontDraft(null)}
           />
         )}
       </Field>
+      <Field label="Reduced motion">
+        {(id) => (
+          <select
+            id={id}
+            className="border-line bg-sunken text-ink rounded-nb border px-2 py-1 text-xs"
+            value={settings.reduceMotion}
+            onChange={(e) => void update({ reduceMotion: e.target.value })}
+          >
+            <option value="system">System</option>
+            <option value="reduce">Reduce</option>
+          </select>
+        )}
+      </Field>
+      <button
+        type="button"
+        className="border-line rounded-nb border px-2 py-1 text-xs"
+        onClick={() =>
+          void update({
+            theme: 'system',
+            editorFontSize: 14,
+            editorFontFamily: '',
+            reduceMotion: 'system',
+          })
+        }
+      >
+        Reset appearance to defaults
+      </button>
     </>
   );
 }
@@ -391,7 +477,17 @@ function Ai(): React.JSX.Element {
   const providers = useAgent((s) => s.providers);
   const vault = useVault((s) => s.vault);
   const [entry, setEntry] = useState<Record<string, string>>({});
+  const [testing, setTesting] = useState<Record<string, boolean>>({});
+  const testingIds = useRef(new Set<string>());
+  const [probeStatus, setProbeStatus] = useState<Record<string, string>>({});
+  const [models, setModels] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [custom, setCustom] = useState({
+    id: '',
+    label: '',
+    baseUrl: '',
+    model: '',
+  });
 
   const refresh = useCallback(async () => {
     if (vault) await useAgent.getState().init(vault.id);
@@ -402,16 +498,98 @@ function Ai(): React.JSX.Element {
   }, [refresh]);
 
   const save = async (provider: Provider): Promise<void> => {
-    const secret = entry[provider.id]?.trim();
-    if (!secret) return;
+    if (!(entry[provider.id] ?? '').trim()) return;
     setBusy(provider.id);
     try {
-      await ipc.setSecret(provider.id, secret);
+      await ipc.setSecret(provider.id, entry[provider.id]!.trim());
       // Cleared immediately: the value has done its job and there is no reason
       // for it to sit in component state afterwards.
       setEntry((e) => ({ ...e, [provider.id]: '' }));
       await refresh();
       toast.success(`Saved the ${provider.label} key to your keychain.`);
+    } catch (error) {
+      toast.error(describeError(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const testConnection = async (provider: Provider): Promise<void> => {
+    if (testingIds.current.has(provider.id)) return;
+    testingIds.current.add(provider.id);
+    setTesting((state) => ({ ...state, [provider.id]: true }));
+    setProbeStatus((state) => ({ ...state, [provider.id]: 'Testing connection…' }));
+    try {
+      if ((entry[provider.id] ?? '').trim()) {
+        await ipc.setSecret(provider.id, entry[provider.id]!.trim());
+        setEntry((state) => ({ ...state, [provider.id]: '' }));
+        await refresh();
+      }
+      const request = adapterFor(provider.kind).buildRequest({
+        provider,
+        system: '',
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'Reply OK.' }] }],
+        tools: [],
+        maxOutputTokens: 1,
+      });
+      const result = await ipc.netProbe(request);
+      setProbeStatus((state) => ({ ...state, [provider.id]: result.message }));
+    } catch (error) {
+      setProbeStatus((state) => ({ ...state, [provider.id]: describeError(error) }));
+    } finally {
+      testingIds.current.delete(provider.id);
+      setTesting((state) => ({ ...state, [provider.id]: false }));
+    }
+  };
+
+  const saveModel = async (provider: Provider): Promise<void> => {
+    const model = (models[provider.id] ?? provider.model).trim();
+    if (!model) return;
+    setBusy(provider.id);
+    try {
+      await ipc.upsertProvider({ ...provider, model, hasKey: false });
+      await refresh();
+      toast.success(`Updated the ${provider.label} model.`);
+    } catch (error) {
+      toast.error(describeError(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const addCustom = async (): Promise<void> => {
+    const id =
+      custom.id.trim() ||
+      custom.label
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+    setBusy('custom');
+    try {
+      await ipc.upsertProvider({
+        id,
+        label: custom.label.trim(),
+        kind: 'openai_compatible',
+        baseUrl: custom.baseUrl.trim().replace(/\/$/, ''),
+        model: custom.model.trim(),
+        hasKey: false,
+      });
+      setCustom({ id: '', label: '', baseUrl: '', model: '' });
+      await refresh();
+      toast.success('Added the custom provider.');
+    } catch (error) {
+      toast.error(describeError(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removeCustom = async (provider: Provider): Promise<void> => {
+    setBusy(provider.id);
+    try {
+      await ipc.removeProvider(provider.id);
+      await refresh();
+      toast.success(`Removed ${provider.label}.`);
     } catch (error) {
       toast.error(describeError(error));
     } finally {
@@ -437,7 +615,8 @@ function Ai(): React.JSX.Element {
       <p className="text-muted mb-4 text-[11px] leading-relaxed">
         Keys are stored in your operating system's keychain and are read only by NoteBrowse's own
         process, when a request is sent. NoteBrowse cannot show you a key you have saved — there is
-        no command that returns one.
+        no command that returns one. Anthropic, OpenAI, Cursor, Gemini, OpenRouter, and xAI ship
+        configured; add any other OpenAI-compatible endpoint below.
       </p>
       {providers.map((provider) => (
         <div key={provider.id} className="border-line rounded-nb mb-3 border p-3">
@@ -447,17 +626,34 @@ function Ai(): React.JSX.Element {
             {provider.hasKey ? (
               <span className="text-success flex items-center gap-1 text-[11px]">
                 <Check size={12} aria-hidden />
-                Key saved
+                Configured{provider.keyHint ? ` · ••••${provider.keyHint}` : ''}
               </span>
             ) : (
               <span className="text-muted text-[11px]">No key</span>
             )}
           </div>
+          {provider.id === 'cursor' ? (
+            <p className="text-muted mb-2 text-[11px] leading-relaxed">
+              Cursor's public API is Cloud Agents, not chat completions. The key is stored the same
+              way; the built-in assistant may not be able to talk to it yet.
+            </p>
+          ) : null}
           <dl className="text-muted mb-2 grid grid-cols-[auto_1fr] gap-x-2 text-[11px]">
             <dt>Endpoint</dt>
             <dd className="truncate font-mono">{provider.baseUrl}</dd>
             <dt>Model</dt>
-            <dd className="font-mono">{provider.model}</dd>
+            <dd>
+              <input
+                aria-label={`Model for ${provider.label}`}
+                className="border-line bg-sunken text-ink rounded-nb w-full border px-1.5 py-0.5 font-mono text-[11px]"
+                value={models[provider.id] ?? provider.model}
+                onChange={(e) => setModels((m) => ({ ...m, [provider.id]: e.target.value }))}
+                onBlur={() => {
+                  const next = (models[provider.id] ?? provider.model).trim();
+                  if (next && next !== provider.model) void saveModel(provider);
+                }}
+              />
+            </dd>
           </dl>
           <div className="flex gap-1.5">
             <label className="sr-only" htmlFor={`key-${provider.id}`}>
@@ -476,7 +672,9 @@ function Ai(): React.JSX.Element {
             <button
               type="button"
               className="rounded-nb bg-accent text-accent-text nb-motion px-2 py-1 text-[11px] disabled:opacity-50"
-              disabled={busy === provider.id || !(entry[provider.id] ?? '').trim()}
+              disabled={
+                busy === provider.id || testing[provider.id] || !(entry[provider.id] ?? '').trim()
+              }
               onClick={() => void save(provider)}
             >
               Save
@@ -487,15 +685,113 @@ function Ai(): React.JSX.Element {
                 className="border-line text-muted hover:bg-hover rounded-nb nb-motion border px-2 py-1"
                 aria-label={`Remove the ${provider.label} key`}
                 title="Remove the key"
-                disabled={busy === provider.id}
+                disabled={busy === provider.id || testing[provider.id]}
                 onClick={() => void remove(provider)}
               >
                 <Trash2 size={12} aria-hidden />
               </button>
             ) : null}
+            {!BUILTIN_PROVIDER_IDS.has(provider.id) ? (
+              <button
+                type="button"
+                className="border-line text-muted hover:bg-hover rounded-nb nb-motion border px-2 py-1 text-[11px]"
+                disabled={busy === provider.id || testing[provider.id]}
+                onClick={() => void removeCustom(provider)}
+              >
+                Remove provider
+              </button>
+            ) : null}
           </div>
+          <p className="text-muted mt-2 text-[11px]">
+            Testing sends a minimal request and may be billable. A newly entered key is
+            saved/replaced first.
+          </p>
+          <button
+            type="button"
+            className="border-line rounded-nb mt-2 border px-2 py-1 text-xs disabled:opacity-50"
+            aria-label={`Test connection to ${provider.label}`}
+            disabled={
+              Boolean(testing[provider.id]) ||
+              busy === provider.id ||
+              (!provider.hasKey && !(entry[provider.id] ?? '').trim())
+            }
+            onClick={() => void testConnection(provider)}
+          >
+            {testing[provider.id] ? 'Testing…' : 'Test connection'}
+          </button>
+          <p role="status" aria-live="polite" className="text-ink mt-1 text-xs">
+            {probeStatus[provider.id] ?? ''}
+          </p>
         </div>
       ))}
+
+      <div className="border-line rounded-nb mt-4 border p-3">
+        <h3 className="text-ink mb-2 text-xs font-medium">Add an OpenAI-compatible provider</h3>
+        <p className="text-muted mb-3 text-[11px] leading-relaxed">
+          The base URL is pinned when you save it. Requests can only go to that host. Use{' '}
+          <code>https</code>. Plain <code>http</code> to localhost is allowed only in a development
+          build with <code>NB_ALLOW_INSECURE_PROVIDER_HOSTS</code> set.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Id">
+            {(id) => (
+              <input
+                id={id}
+                className="border-line bg-sunken text-ink rounded-nb w-full border px-2 py-1 font-mono text-xs"
+                value={custom.id}
+                placeholder="ollama"
+                onChange={(e) => setCustom((c) => ({ ...c, id: e.target.value }))}
+              />
+            )}
+          </Field>
+          <Field label="Label">
+            {(id) => (
+              <input
+                id={id}
+                className="border-line bg-sunken text-ink rounded-nb w-full border px-2 py-1 text-xs"
+                value={custom.label}
+                placeholder="Ollama"
+                onChange={(e) => setCustom((c) => ({ ...c, label: e.target.value }))}
+              />
+            )}
+          </Field>
+          <Field label="Base URL">
+            {(id) => (
+              <input
+                id={id}
+                className="border-line bg-sunken text-ink rounded-nb w-full border px-2 py-1 font-mono text-xs"
+                value={custom.baseUrl}
+                placeholder="https://example.com/v1"
+                onChange={(e) => setCustom((c) => ({ ...c, baseUrl: e.target.value }))}
+              />
+            )}
+          </Field>
+          <Field label="Model">
+            {(id) => (
+              <input
+                id={id}
+                className="border-line bg-sunken text-ink rounded-nb w-full border px-2 py-1 font-mono text-xs"
+                value={custom.model}
+                placeholder="llama3.2"
+                onChange={(e) => setCustom((c) => ({ ...c, model: e.target.value }))}
+              />
+            )}
+          </Field>
+        </div>
+        <button
+          type="button"
+          className="rounded-nb bg-accent text-accent-text nb-motion px-2 py-1 text-[11px] disabled:opacity-50"
+          disabled={
+            busy === 'custom' ||
+            !custom.label.trim() ||
+            !custom.baseUrl.trim() ||
+            !custom.model.trim()
+          }
+          onClick={() => void addCustom()}
+        >
+          Add provider
+        </button>
+      </div>
     </>
   );
 }

@@ -22,6 +22,7 @@
     "test:watch": "vitest",
     "test:e2e": "pnpm --filter @notebrowse/desktop test:e2e",
     "test:rust": "cargo test --workspace",
+    "test:dev": "bash scripts/test-and-dev.sh",
     "gen:types": "bash scripts/gen-types.sh",
     "check:all": "bash scripts/check-all.sh",
     "prepare": "husky"

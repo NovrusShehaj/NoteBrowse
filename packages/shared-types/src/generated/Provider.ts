@@ -18,4 +18,5 @@ export type Provider = {
    * key itself.
    */
   hasKey: boolean;
+  keyHint?: string;
 };

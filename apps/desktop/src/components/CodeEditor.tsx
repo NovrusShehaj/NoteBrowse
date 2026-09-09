@@ -15,6 +15,10 @@ interface Props {
   onSelection?: (selection: { startLine: number; endLine: number; text: string } | null) => void;
   /** Extra Markdown completion sources for this buffer, e.g. `[[` wikilinks. */
   completions?: CompletionSource[];
+  onScrollRatio?: (ratio: number) => void;
+  /** Apply a preview-driven scroll. Values are 0–1. */
+  scrollToRatio?: number | null;
+  onDropFiles?: (files: File[]) => void;
 }
 
 /**
@@ -33,12 +37,18 @@ export function CodeEditor({
   onChange,
   onSelection,
   completions,
+  onScrollRatio,
+  scrollToRatio,
+  onDropFiles,
 }: Props): React.JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   const onSelectionRef = useRef(onSelection);
   const completionsRef = useRef(completions);
+  const onScrollRatioRef = useRef(onScrollRatio);
+  const onDropFilesRef = useRef(onDropFiles);
+  const applyingScroll = useRef(false);
   // One stable source that reads the current list when it is asked. Putting the
   // list itself into the extensions would either freeze it at mount or make an
   // unmemoised prop rebuild the editor on every keystroke.
@@ -56,7 +66,9 @@ export function CodeEditor({
     onChangeRef.current = onChange;
     onSelectionRef.current = onSelection;
     completionsRef.current = completions;
-  }, [onChange, onSelection, completions]);
+    onScrollRatioRef.current = onScrollRatio;
+    onDropFilesRef.current = onDropFiles;
+  }, [onChange, onSelection, completions, onScrollRatio, onDropFiles]);
 
   useEffect(() => {
     if (!host.current) return undefined;
@@ -71,6 +83,9 @@ export function CodeEditor({
           onChange: (next) => onChangeRef.current(next),
           onSelection: (selection) => onSelectionRef.current?.(selection),
           markdownCompletions: [completionDelegate.current],
+          onScrollRatio: (ratio) => {
+            if (!applyingScroll.current) onScrollRatioRef.current?.(ratio);
+          },
         }),
       }),
       parent: host.current,
@@ -94,5 +109,34 @@ export function CodeEditor({
     });
   }, [value]);
 
-  return <div ref={host} className="h-full overflow-auto" data-testid="code-editor" />;
+  useEffect(() => {
+    const instance = view.current;
+    if (!instance || scrollToRatio === null || scrollToRatio === undefined) return;
+    const el = instance.scrollDOM;
+    const max = Math.max(0, el.scrollHeight - el.clientHeight);
+    applyingScroll.current = true;
+    el.scrollTop = scrollToRatio * max;
+    window.setTimeout(() => {
+      applyingScroll.current = false;
+    }, 80);
+  }, [scrollToRatio]);
+
+  return (
+    <div
+      ref={host}
+      className="h-full overflow-auto"
+      data-testid="code-editor"
+      onDragOver={(event) => {
+        if (onDropFilesRef.current && event.dataTransfer.types.includes('Files')) {
+          event.preventDefault();
+        }
+      }}
+      onDrop={(event) => {
+        const files = Array.from(event.dataTransfer.files);
+        if (files.length === 0 || !onDropFilesRef.current) return;
+        event.preventDefault();
+        onDropFilesRef.current(files);
+      }}
+    />
+  );
 }

@@ -111,8 +111,11 @@ jobs:
       - run: cargo run -q -p nb-core --example preview_fixtures
       - run: git diff --exit-code -- apps/desktop/e2e/security/fixtures
       - run: pnpm --filter @notebrowse/desktop run build:e2e-worker
-      - run: pnpm --filter @notebrowse/desktop exec playwright install --with-deps chromium
-      - run: pnpm --filter @notebrowse/desktop exec playwright test
+      - run: pnpm --filter @notebrowse/desktop exec playwright install --with-deps chromium webkit
+      - name: Playwright (Chromium + WebKit security)
+        env:
+          NB_WEBKIT: '1'
+        run: pnpm --filter @notebrowse/desktop exec playwright test
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

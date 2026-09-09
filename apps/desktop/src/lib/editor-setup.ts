@@ -119,6 +119,7 @@ export interface SetupOptions {
    * than as an `override`, so the language's own completions still work.
    */
   markdownCompletions?: CompletionSource[];
+  onScrollRatio?: (ratio: number) => void;
 }
 
 export function editorExtensions(options: SetupOptions): Extension[] {
@@ -165,6 +166,14 @@ export function editorExtensions(options: SetupOptions): Extension[] {
           });
         }
       }
+    }),
+    EditorView.domEventHandlers({
+      scroll(_event, view) {
+        const el = view.scrollDOM;
+        const max = Math.max(1, el.scrollHeight - el.clientHeight);
+        options.onScrollRatio?.(el.scrollTop / max);
+        return false;
+      },
     }),
   ];
 }

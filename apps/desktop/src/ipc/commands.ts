@@ -21,6 +21,7 @@ import type {
   ValidatedPlan,
   NetChunk,
   NetRequest,
+  NetProbeResult,
   Provider,
   Backlink,
   FileRow,
@@ -70,7 +71,8 @@ export const getSettings = (): Promise<AppSettings> => call('app_get_settings');
 export const setSettings = (settings: AppSettings): Promise<AppSettings> =>
   call('app_set_settings', { settings });
 
-export const pickFolder = (): Promise<string | null> => call('app_pick_folder');
+export const pickFolder = (create = false): Promise<string | null> =>
+  call('app_pick_folder', { create });
 
 export const recentVaults = (): Promise<RecentVault[]> => call('app_recent_vaults');
 
@@ -95,6 +97,12 @@ export const listDrafts = (vaultId: string): Promise<Draft[]> =>
 
 export const clearDraft = (vaultId: string, path: string): Promise<void> =>
   call('app_clear_draft', { vaultId, path });
+
+export const loadAgentSession = (vaultId: string): Promise<unknown> =>
+  call('app_load_agent_session', { vaultId });
+
+export const saveAgentSession = (vaultId: string, session: unknown): Promise<void> =>
+  call('app_save_agent_session', { vaultId, session });
 
 export const logToHost = (level: 'info' | 'warn' | 'error' | 'debug', message: string): void => {
   void call('app_log', { level, message }).catch(() => {
@@ -144,6 +152,29 @@ export const writeText = (
     lineEnding: options.lineEnding ?? 'lf',
     bom: options.bom ?? false,
   });
+
+/**
+ * Native Save As, constrained to the vault. Resolves to the new vault-relative
+ * path, or null if the dialog was cancelled. Paths outside the vault fail.
+ */
+export const saveAs = (
+  vaultId: string,
+  fromPath: string,
+  content: string,
+): Promise<string | null> => call('vault_save_as', { vaultId, fromPath, content });
+
+/** Write a dropped file under `attachments/`. Returns the vault-relative path. */
+export const importAttachment = (
+  vaultId: string,
+  filename: string,
+  contents: number[],
+): Promise<string> => call('vault_import_attachment', { vaultId, filename, contents });
+
+export const hasAgentsMd = (vaultId: string): Promise<boolean> =>
+  call('vault_has_agents_md', { vaultId });
+
+export const writeAgentsMd = (vaultId: string, overwrite = false): Promise<string> =>
+  call('vault_write_agents_md', { vaultId, overwrite });
 
 export const createNote = (
   vaultId: string,
@@ -264,6 +295,9 @@ export const suggestNotes = (
   limit?: number,
 ): Promise<QuickOpenHit[]> => call('index_suggest_notes', { vaultId, query, limit: limit ?? null });
 
+export const recentNotes = (vaultId: string, limit?: number): Promise<FileRow[]> =>
+  call('index_recent_notes', { vaultId, limit: limit ?? null });
+
 // --- providers and secrets -------------------------------------------------
 //
 // There is no `getSecret`. The three commands below can say whether a key
@@ -380,3 +414,8 @@ export const exportNoteHtml = (vaultId: string, path: string): Promise<ExportedN
  */
 export const exportNoteToFile = (vaultId: string, path: string): Promise<string | null> =>
   call('export_note_to_file', { vaultId, path });
+
+export const finishClose = (): Promise<void> => call('app_finish_close');
+
+export const netProbe = (request: NetRequest): Promise<NetProbeResult> =>
+  call('net_probe', { request });

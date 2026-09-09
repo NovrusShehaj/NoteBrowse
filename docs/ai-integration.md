@@ -18,23 +18,42 @@ Open it with the sparkle icon in the sidebar, or **Cmd/Ctrl + Shift + A**.
 
 ### Providers and keys
 
-**Settings → AI** lists the providers. Two ship configured:
+**Settings → AI** lists the providers. Six ship configured:
 
-| Provider  | Endpoint                    | Adapter                               |
-| --------- | --------------------------- | ------------------------------------- |
-| Anthropic | `https://api.anthropic.com` | Messages API, streaming, tool use     |
-| OpenAI    | `https://api.openai.com`    | Chat Completions, streaming, tool use |
+| Provider   | Endpoint                                                  | Adapter                                                    |
+| ---------- | --------------------------------------------------------- | ---------------------------------------------------------- |
+| Anthropic  | `https://api.anthropic.com`                               | Messages API, streaming, tool use                          |
+| OpenAI     | `https://api.openai.com`                                  | Chat Completions, streaming, tool use                      |
+| Cursor     | `https://api.cursor.com`                                  | Chat Completions (see note below)                          |
+| Gemini     | `https://generativelanguage.googleapis.com/v1beta/openai` | OpenAI-compatible Chat Completions                         |
+| OpenRouter | `https://openrouter.ai/api/v1`                            | OpenAI-compatible Chat Completions                         |
+| xAI        | `https://api.x.ai/v1`                                     | OpenAI-compatible Chat Completions; default model `grok-4` |
+
+Cursor's public API is Cloud Agents, not a standalone chat-completions endpoint. A Cursor key is stored in the keychain the same way as the others; the built-in assistant may not be able to use it until Cursor exposes a compatible completions path.
 
 The OpenAI adapter speaks to anything OpenAI-compatible, so a custom provider
-with a different base URL covers Ollama, LM Studio, OpenRouter, vLLM, and
-Azure-compatible endpoints. A base URL must be `https`; plain `http` to
-`localhost` works only in a development build with
-`NB_ALLOW_INSECURE_PROVIDER_HOSTS` set.
+with a different base URL covers Ollama, LM Studio, vLLM, and Azure-compatible
+endpoints. A base URL must be `https`; plain `http` to `localhost` works only
+in a development build with `NB_ALLOW_INSECURE_PROVIDER_HOSTS` set.
 
 **Keys are stored in your operating system's keychain** (Keychain on macOS, the
-Credential Manager on Windows, the Secret Service on Linux). They never reach
-the app's web layer. The interface can ask _whether_ a key exists; there is no
+Credential Manager on Windows, the Secret Service on Linux). Saved keys are never returned to
+the app's web layer; only the unsaved password input contains the typed key. The interface can ask _whether_ a key exists; there is no
 command that returns one.
+
+Open Settings from the visible title-bar button, **Cmd/Ctrl + ,**, or the command palette.
+**Test connection** builds a minimal POST with the real adapter, no tools, and a
+one-token output budget. It **may be billable**. Testing a newly typed key saves
+or replaces it first and clears the password field. The Rust gateway reads the
+saved key; the renderer sends only its credential placeholder. Tests time out
+after ten seconds and show safe status messages, never provider response bodies
+or headers. A Cursor probe does not establish support for chat completions.
+
+`providers.json` may contain `keyHint`, only the final four characters of a saved
+key, displayed as `Configured · ••••abcd`. Very short keys have no hint, so an
+entire credential is never persisted there. Removing a key clears the hint.
+Built-in endpoints and kinds are pinned; their models remain editable. Gemini
+uses the OpenAI-compatible endpoint, not a native Gemini adapter.
 
 Requests go out through a gateway in NoteBrowse's Rust process, which:
 
@@ -63,11 +82,9 @@ In every mode, including Full vault, two things always ask: anything under
 behaves; the second changes how every note in a folder is displayed, including
 the diff you are being shown.
 
-Shell access is a separate switch, off by default, per session, and never
-inherited.
-
-Approvals are session-scoped. There is no "always allow" button — making a
-permission permanent is a settings change you make deliberately.
+There is no shell tool in the built-in assistant. Approvals are session-scoped.
+There is no "always allow" button — making a permission permanent is a settings
+change you make deliberately.
 
 ### Changes are proposals
 

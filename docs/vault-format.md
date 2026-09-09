@@ -21,7 +21,6 @@ MyVault/
     diagram.png          an attachment, referenced relatively
   .notebrowse/           NoteBrowse's own state — do not edit
     workspace.json
-    trust.json           (per-vault; may not exist)
     mcp-policy.json      (optional; narrows what MCP clients may do)
 ```
 
@@ -130,11 +129,14 @@ correctly with no scripts and no external resources.** An HTML note with a
 
 ## `.notebrowse/`
 
-| File              | What it is                                                |
-| ----------------- | --------------------------------------------------------- |
-| `workspace.json`  | Ignore patterns, whether ignored files are shown          |
-| `trust.json`      | Per-vault trust grants, when the user has stored any here |
-| `mcp-policy.json` | Optional; narrows what an MCP client may read and write   |
+| File              | What it is                                              |
+| ----------------- | ------------------------------------------------------- |
+| `workspace.json`  | Ignore patterns, whether ignored files are shown        |
+| `mcp-policy.json` | Optional; narrows what an MCP client may read and write |
+
+Trust grants are **not** stored here. They live in NoteBrowse's application data
+directory, keyed by vault id, so a vault copied from elsewhere cannot bring
+permissions with it.
 
 Do not write to this folder. NoteBrowse's own agent asks before touching it in
 every permission mode, and `notebrowse-mcp` refuses outright.

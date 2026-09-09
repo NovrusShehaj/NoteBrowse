@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use nb_core::vault::io::{
     read_text, stat_version, write_atomic_journaled, FileVersion, LineEnding, TextFile, WriteGuard,
@@ -82,6 +82,7 @@ pub fn vault_open(
     path: String,
     initialize: bool,
 ) -> CommandResult<VaultInfo> {
+    tracing::info!(path = %path, initialize, "vault_open");
     let folder = std::path::PathBuf::from(&path);
     let vault = open_vault(&app, &state, &folder, initialize)?;
     let info = VaultInfo::of(&vault);
@@ -420,6 +421,150 @@ pub fn vault_set_draft(
     let vp = vault.root.resolve(&path)?;
     vault.set_draft(vp.rel(), content);
     Ok(())
+}
+
+/// Save the current buffer under a new vault-relative path.
+///
+/// The destination comes from the operating system's save dialog, opened with
+/// the vault as its starting directory. A path the user picks *outside* the
+/// vault is refused — Save As is not an export.
+#[tauri::command]
+pub async fn vault_save_as(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    vault_id: String,
+    from_path: String,
+    content: String,
+) -> CommandResult<Option<String>> {
+    let vault = vault_of(&state, &vault_id)?;
+    let suggested = std::path::Path::new(&from_path)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("Untitled.md")
+        .to_string();
+
+    let chosen: Option<std::path::PathBuf> = {
+        use tauri_plugin_dialog::DialogExt;
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let mut builder = app
+            .dialog()
+            .file()
+            .set_title("Save note as")
+            .set_directory(std::path::PathBuf::from(&vault.display_path))
+            .set_file_name(&suggested)
+            .add_filter("Notes", &["md", "markdown", "html", "htm", "css", "txt"]);
+        if let Some(window) = app.get_webview_window("main") {
+            builder = builder.set_parent(&window);
+        }
+        builder.save_file(move |path| {
+            let _ = tx.send(path);
+        });
+        rx.await
+            .map_err(|_| CommandError::internal("the save dialog closed unexpectedly"))?
+            .and_then(|p| p.into_path().ok())
+    };
+
+    let Some(destination) = chosen else {
+        return Ok(None);
+    };
+
+    let vp = vault.root.resolve_absolute(&destination).map_err(|_| {
+        CommandError::new(
+            "outside_vault",
+            "Save As can only write a file inside this vault.",
+        )
+    })?;
+    if vp.is_root() || vp.abs().is_dir() {
+        return Err(CommandError::new(
+            "bad_path",
+            "Save As needs a file path, not a folder.",
+        ));
+    }
+
+    let bytes = nb_core::vault::encode_text(&content, LineEnding::Lf, false);
+    vault
+        .write_lock
+        .with(|| write_atomic_journaled(&vp, &bytes, &WriteGuard::Force, Some(&vault.journal)))?;
+    Ok(Some(vp.rel().to_string()))
+}
+
+/// Write a dropped image (or other attachment) under `attachments/`.
+///
+/// `filename` is a single path component. The host sanitises it and refuses
+/// anything that would escape that folder.
+#[tauri::command]
+pub fn vault_import_attachment(
+    state: State<'_, AppState>,
+    vault_id: String,
+    filename: String,
+    contents: Vec<u8>,
+) -> CommandResult<String> {
+    if contents.len() > nb_core::vault::io::MAX_TEXT_FILE_BYTES as usize {
+        return Err(CommandError::new(
+            "too_large",
+            "That attachment is larger than NoteBrowse will store.",
+        ));
+    }
+    if filename.is_empty()
+        || filename.contains('/')
+        || filename.contains('\\')
+        || filename.contains("..")
+    {
+        return Err(CommandError::new(
+            "bad_path",
+            "That is not a usable attachment name.",
+        ));
+    }
+    let safe: String = filename
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ' '))
+        .collect();
+    if safe.is_empty() || safe == "." || safe == ".." || safe.starts_with('.') {
+        return Err(CommandError::new(
+            "bad_path",
+            "That is not a usable attachment name.",
+        ));
+    }
+
+    let vault = vault_of(&state, &vault_id)?;
+    let stem = safe
+        .rsplit_once('.')
+        .map(|(s, _)| s)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&safe);
+    let ext = safe
+        .rsplit_once('.')
+        .map(|(_, e)| e)
+        .filter(|e| !e.is_empty());
+
+    let mut n = 0u32;
+    let rel = loop {
+        let name = if n == 0 {
+            safe.clone()
+        } else if let Some(ext) = ext {
+            format!("{stem} {n}.{ext}")
+        } else {
+            format!("{safe} {n}")
+        };
+        let candidate = format!("attachments/{name}");
+        let vp = vault.root.resolve(&candidate)?;
+        if !vp.abs().exists() {
+            break candidate;
+        }
+        n += 1;
+        if n > 200 {
+            return Err(CommandError::new(
+                "io",
+                "could not find a free name in attachments/",
+            ));
+        }
+    };
+
+    let vp = vault.root.resolve(&rel)?;
+    vault.write_lock.with(|| {
+        write_atomic_journaled(&vp, &contents, &WriteGuard::Force, Some(&vault.journal))
+    })?;
+    Ok(rel)
 }
 
 #[tauri::command]

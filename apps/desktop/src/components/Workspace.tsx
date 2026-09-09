@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Group, Panel, Separator } from 'react-resizable-panels';
+import { Group, Panel, Separator, type PanelSize } from 'react-resizable-panels';
 import { FolderTree, Hash, Link, Search, Sparkles } from 'lucide-react';
+import type { Draft } from '@notebrowse/shared-types';
 
 import { AgentPanel } from '@/components/AgentPanel';
 import { BacklinksPanel } from '@/components/BacklinksPanel';
 import { CommandPalette } from '@/components/CommandPalette';
+import { DraftRestoreBanner } from '@/components/DraftRestoreBanner';
 import { EditorPane } from '@/components/EditorPane';
 import { Explorer } from '@/components/Explorer';
 import { SearchPanel } from '@/components/SearchPanel';
@@ -25,6 +27,18 @@ import { useVault } from '@/stores/vault';
 
 type SidebarTab = 'files' | 'search' | 'tags';
 
+function percentSize(value: number): string {
+  return `${value}`;
+}
+
+function onPercentResize(setSize: (value: number) => void) {
+  return (panelSize: PanelSize) => {
+    if (Number.isFinite(panelSize.asPercentage)) {
+      setSize(panelSize.asPercentage);
+    }
+  };
+}
+
 interface SessionState {
   version: 1;
   tabs: { path: string; pinned: boolean }[];
@@ -32,6 +46,10 @@ interface SessionState {
   sidebar: SidebarTab;
   backlinksOpen: boolean;
   agentOpen?: boolean;
+  sidebarSize?: number;
+  backlinksSize?: number;
+  agentSize?: number;
+  recentNotes?: string[];
 }
 
 function isSession(value: unknown): value is SessionState {
@@ -53,6 +71,7 @@ export function Workspace(): React.JSX.Element {
   const vault = useVault((s) => s.vault);
   const tabs = useTabs((s) => s.tabs);
   const activePath = useTabs((s) => s.activePath);
+  const recentNotes = useTabs((s) => s.recentNotes);
   const [sidebar, setSidebar] = useState<SidebarTab>('files');
   const [backlinksOpen, setBacklinksOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
@@ -61,6 +80,10 @@ export function Workspace(): React.JSX.Element {
     open: false,
     mode: 'files',
   });
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [sidebarSize, setSidebarSize] = useState(22);
+  const [backlinksSize, setBacklinksSize] = useState(20);
+  const [agentSize, setAgentSize] = useState(26);
   const restored = useRef(false);
 
   // Restore the previous layout once per vault. Files that have since been
@@ -70,15 +93,26 @@ export function Workspace(): React.JSX.Element {
     restored.current = true;
     void (async () => {
       const raw = await ipc.loadSession(vault.id).catch(() => null);
-      if (!isSession(raw)) return;
-      setSidebar(raw.sidebar ?? 'files');
-      setBacklinksOpen(raw.backlinksOpen ?? false);
-      setAgentOpen(raw.agentOpen ?? false);
-      await useTabs.getState().restore(
-        vault.id,
-        raw.tabs.map((t) => t.path),
-        raw.activePath,
-      );
+      if (isSession(raw)) {
+        setSidebar(raw.sidebar ?? 'files');
+        setBacklinksOpen(raw.backlinksOpen ?? false);
+        setAgentOpen(raw.agentOpen ?? false);
+        if (typeof raw.sidebarSize === 'number') setSidebarSize(raw.sidebarSize);
+        if (typeof raw.backlinksSize === 'number') setBacklinksSize(raw.backlinksSize);
+        if (typeof raw.agentSize === 'number') setAgentSize(raw.agentSize);
+        if (raw.recentNotes) {
+          for (const path of [...raw.recentNotes].reverse()) {
+            useTabs.getState().touchRecent(path);
+          }
+        }
+        await useTabs.getState().restore(
+          vault.id,
+          raw.tabs.map((t) => t.path),
+          raw.activePath,
+        );
+      }
+      const listed = await ipc.listDrafts(vault.id).catch(() => []);
+      setDrafts(listed);
     })();
   }, [vault]);
 
@@ -91,14 +125,18 @@ export function Workspace(): React.JSX.Element {
       sidebar,
       backlinksOpen,
       agentOpen,
+      sidebarSize,
+      backlinksSize,
+      agentSize,
+      recentNotes: useTabs.getState().recentNotes,
     };
     void ipc.saveSession(vault.id, state).catch(() => undefined);
-  }, [vault, sidebar, backlinksOpen, agentOpen]);
+  }, [vault, sidebar, backlinksOpen, agentOpen, sidebarSize, backlinksSize, agentSize]);
 
   useEffect(() => {
     const timer = setTimeout(persist, 500);
     return () => clearTimeout(timer);
-  }, [tabs, activePath, persist]);
+  }, [tabs, activePath, persist, recentNotes]);
 
   // Everything the palette can run, and everything a key can trigger.
   useEffect(() => {
@@ -151,6 +189,17 @@ export function Workspace(): React.JSX.Element {
         run: () => {
           const path = useTabs.getState().activePath;
           if (path) void useTabs.getState().save(vault.id, path);
+        },
+      },
+      {
+        id: 'note.saveAs',
+        title: 'Save note as…',
+        category: 'Notes',
+        keys: 'Mod+Shift+S',
+        enabled: () => useTabs.getState().activePath !== null,
+        run: () => {
+          const path = useTabs.getState().activePath;
+          if (path) void useTabs.getState().saveAs(vault.id, path);
         },
       },
       {
@@ -303,7 +352,7 @@ export function Workspace(): React.JSX.Element {
 
   return (
     <div className="flex h-full flex-col">
-      <TitleBar />
+      <TitleBar onSettings={() => setSettingsOpen(true)} />
       <div className="flex min-h-0 flex-1">
         <nav
           aria-label="Sidebar"
@@ -352,20 +401,41 @@ export function Workspace(): React.JSX.Element {
         </nav>
 
         <Group orientation="horizontal" className="min-w-0 flex-1">
-          <Panel defaultSize="22" minSize="12" maxSize="45" className="bg-sunken flex flex-col">
+          <Panel
+            defaultSize={percentSize(sidebarSize)}
+            minSize="12"
+            maxSize="45"
+            className="bg-sunken flex flex-col"
+            onResize={onPercentResize(setSidebarSize)}
+          >
             {sidebar === 'files' ? <Explorer /> : null}
             {sidebar === 'search' ? <SearchPanel /> : null}
             {sidebar === 'tags' ? <TagsPanel /> : null}
           </Panel>
           <Separator className="bg-line hover:bg-accent w-px nb-motion" />
           <Panel className="flex min-w-0 flex-col">
+            {vault && drafts.length > 0 ? (
+              <DraftRestoreBanner
+                vaultId={vault.id}
+                drafts={drafts}
+                onResolved={(path) =>
+                  setDrafts((current) => current.filter((d) => d.path !== path))
+                }
+              />
+            ) : null}
             <TabBar />
             <EditorPane />
           </Panel>
           {backlinksOpen && activePath ? (
             <>
               <Separator className="bg-line hover:bg-accent w-px nb-motion" />
-              <Panel defaultSize="20" minSize="12" maxSize="40" className="bg-sunken flex flex-col">
+              <Panel
+                defaultSize={percentSize(backlinksSize)}
+                minSize="12"
+                maxSize="40"
+                className="bg-sunken flex flex-col"
+                onResize={onPercentResize(setBacklinksSize)}
+              >
                 <BacklinksPanel path={activePath} />
               </Panel>
             </>
@@ -373,7 +443,13 @@ export function Workspace(): React.JSX.Element {
           {agentOpen ? (
             <>
               <Separator className="bg-line hover:bg-accent w-px nb-motion" />
-              <Panel defaultSize="26" minSize="16" maxSize="50" className="bg-sunken flex flex-col">
+              <Panel
+                defaultSize={percentSize(agentSize)}
+                minSize="16"
+                maxSize="50"
+                className="bg-sunken flex flex-col"
+                onResize={onPercentResize(setAgentSize)}
+              >
                 <AgentPanel />
               </Panel>
             </>

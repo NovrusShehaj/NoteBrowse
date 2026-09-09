@@ -21,6 +21,14 @@ pub struct Paths {
 }
 
 impl Paths {
+    #[cfg(test)]
+    pub fn for_test(data: PathBuf) -> Self {
+        Self {
+            cache: data.clone(),
+            data,
+        }
+    }
+
     pub fn resolve(app: &AppHandle) -> CommandResult<Self> {
         let data = app
             .path()
@@ -68,6 +76,11 @@ impl Paths {
 
     pub fn session_file(&self, vault_id: &str) -> PathBuf {
         self.vault_data(vault_id).join("session.json")
+    }
+
+    /// Transcript and proposals only. Grants and permission mode are never stored here.
+    pub fn agent_session_file(&self, vault_id: &str) -> PathBuf {
+        self.vault_data(vault_id).join("agent-session.json")
     }
 
     pub fn drafts_dir(&self, vault_id: &str) -> PathBuf {

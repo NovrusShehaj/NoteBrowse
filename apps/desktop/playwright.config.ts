@@ -7,8 +7,11 @@ import { defineConfig, devices } from '@playwright/test';
  *   which is fast enough to run on every push.
  * - `e2e/security/` runs the preview sandbox suite (NB-024). Those cases assert
  *   that things *fail*: cross-origin access, network, IPC, navigation. They run
- *   against a local server that emulates the `nbpreview` handler, and on Linux
- *   CI against the real protocol through `tauri-driver`.
+ *   against a local server that emulates the `nbpreview` handler. Chromium is
+ *   the default engine. On CI, a `webkit` project also runs the security suite
+ *   so isolation is checked on a WebKit engine, not only Blink. That is not a
+ *   packaged Tauri window; the macOS/WKWebView checklist lives in
+ *   `docs/development.md`.
  */
 export default defineConfig({
   testDir: './e2e',
@@ -22,7 +25,12 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    ...(process.env['NB_WEBKIT']
+      ? [{ name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: /security\// }]
+      : []),
+  ],
   webServer: [
     {
       // The sandbox harness: an "application" origin and a "preview" origin,

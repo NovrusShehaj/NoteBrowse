@@ -38,6 +38,8 @@ export interface Buffer {
   /** Set when the file changed on disk while this buffer had unsaved edits. */
   conflict: { theirs: string; theirVersion: FileVersion } | null;
   saving: boolean;
+  /** True when this buffer was filled from a crash-recovery draft. */
+  recoveredDraft: boolean;
 }
 
 export interface Tab {
@@ -84,6 +86,10 @@ interface TabsStore {
   isDirty: (path: string) => boolean;
   anyDirty: () => boolean;
   restore: (vaultId: string, paths: string[], activePath: string | null) => Promise<void>;
+  restoreDraft: (vaultId: string, path: string, content: string) => Promise<void>;
+  saveAs: (vaultId: string, path: string) => Promise<void>;
+  recentNotes: string[];
+  touchRecent: (path: string) => void;
   reset: () => void;
 }
 
@@ -104,6 +110,7 @@ function bufferFromFile(file: TextFile): Buffer {
     error: null,
     conflict: null,
     saving: false,
+    recoveredDraft: false,
   };
 }
 
@@ -113,6 +120,7 @@ export const useTabs = create<TabsStore>((set, get) => ({
   buffers: {},
   viewModes: {},
   selection: null,
+  recentNotes: [],
 
   openFile: async (vaultId, path, options) => {
     if (!isEditable(path)) {
@@ -154,6 +162,7 @@ export const useTabs = create<TabsStore>((set, get) => ({
           error: null,
           conflict: null,
           saving: false,
+          recoveredDraft: false,
         },
       },
     }));
@@ -161,6 +170,7 @@ export const useTabs = create<TabsStore>((set, get) => ({
     try {
       const file = await ipc.readText(vaultId, path);
       set((s) => ({ buffers: { ...s.buffers, [path]: bufferFromFile(file) } }));
+      get().touchRecent(path);
       if (file.readOnly) {
         toast.warning(`${path} is not UTF-8 text, so it is open read-only.`);
       }
@@ -263,7 +273,14 @@ export const useTabs = create<TabsStore>((set, get) => ({
         return {
           buffers: {
             ...s.buffers,
-            [path]: { ...b, saved: buffer.content, version, conflict: null, saving: false },
+            [path]: {
+              ...b,
+              saved: buffer.content,
+              version,
+              conflict: null,
+              saving: false,
+              recoveredDraft: false,
+            },
           },
         };
       });
@@ -367,10 +384,45 @@ export const useTabs = create<TabsStore>((set, get) => ({
     if (activePath && get().buffers[activePath]) set({ activePath });
   },
 
+  restoreDraft: async (vaultId, path, content) => {
+    await get().openFile(vaultId, path, { pinned: true });
+    set((s) => {
+      const buffer = s.buffers[path];
+      if (!buffer) return {};
+      return {
+        buffers: {
+          ...s.buffers,
+          [path]: { ...buffer, content, recoveredDraft: true, loading: false, error: null },
+        },
+        activePath: path,
+      };
+    });
+    void ipc.setDraftForPreview(vaultId, path, content).catch(() => undefined);
+  },
+
+  saveAs: async (vaultId, path) => {
+    const buffer = get().buffers[path];
+    if (!buffer || buffer.readOnly) return;
+    try {
+      const dest = await ipc.saveAs(vaultId, path, buffer.content);
+      if (!dest) return;
+      await ipc.clearDraft(vaultId, path).catch(() => undefined);
+      await get().openFile(vaultId, dest, { pinned: true });
+      toast.success(`Saved as ${dest}`);
+    } catch (error) {
+      toast.error(describeError(error));
+    }
+  },
+
+  touchRecent: (path) =>
+    set((s) => ({
+      recentNotes: [path, ...s.recentNotes.filter((p) => p !== path)].slice(0, 20),
+    })),
+
   reset: () => {
     for (const key of autosaveTimers.keys()) clearTimer(autosaveTimers, key);
     for (const key of draftTimers.keys()) clearTimer(draftTimers, key);
-    set({ tabs: [], activePath: null, buffers: {}, viewModes: {} });
+    set({ tabs: [], activePath: null, buffers: {}, viewModes: {}, recentNotes: [] });
   },
 }));
 

@@ -5,7 +5,7 @@
 Run with `NB_DEVTOOLS=1` and open the console. If you launched
 `target/debug/notebrowse-app` directly on macOS, that is the cause: the raw
 binary is not an app bundle and the webview cannot find the frontend assets. Use
-`pnpm tauri dev` or a built `.app`.
+`pnpm dev` or a built `.app`.
 
 ## A note's preview is empty or unstyled
 

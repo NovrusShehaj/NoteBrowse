@@ -306,6 +306,55 @@ describe('openAiAdapter.buildRequest', () => {
     expect(request.headers['authorization']).toBe('Bearer {{secret:ollama}}');
   });
 
+  it('uses the pinned xAI OpenAI-compatible completions path', () => {
+    const request = openAiAdapter.buildRequest(
+      input(
+        { ...openAiProvider, id: 'xai', baseUrl: 'https://api.x.ai/v1', model: 'grok-4' },
+        { tools: [], maxOutputTokens: 1 },
+      ),
+    );
+    expect(request.url).toBe('https://api.x.ai/v1/chat/completions');
+    expect(request.headers['authorization']).toBe('Bearer {{secret:xai}}');
+  });
+
+  it('does not double /v1 for OpenRouter', () => {
+    const request = openAiAdapter.buildRequest(
+      input({
+        ...openAiProvider,
+        id: 'openrouter',
+        baseUrl: 'https://openrouter.ai/api/v1',
+      }),
+    );
+    expect(request.url).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect(request.headers['http-referer']).toBe('https://github.com/NovrusShehaj/NoteBrowse');
+    expect(request.headers['x-title']).toBe('NoteBrowse');
+  });
+
+  it('uses Gemini OpenAI-compat chat completions', () => {
+    const request = openAiAdapter.buildRequest(
+      input({
+        ...openAiProvider,
+        id: 'gemini',
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      }),
+    );
+    expect(request.url).toBe(
+      'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+    );
+    expect(request.headers['authorization']).toBe('Bearer {{secret:gemini}}');
+  });
+
+  it('targets Cursor at /v1/chat/completions', () => {
+    const request = openAiAdapter.buildRequest(
+      input({
+        ...openAiProvider,
+        id: 'cursor',
+        baseUrl: 'https://api.cursor.com',
+      }),
+    );
+    expect(request.url).toBe('https://api.cursor.com/v1/chat/completions');
+  });
+
   it('wraps tool schemas as functions', () => {
     const body = JSON.parse(openAiAdapter.buildRequest(input(openAiProvider)).body) as {
       tools: { type: string; function: { name: string; parameters: unknown } }[];

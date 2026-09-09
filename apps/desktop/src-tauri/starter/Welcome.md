@@ -20,9 +20,9 @@ stays yours if you stop using this app.
 ## Styling a folder
 
 Drop a `_note.css` beside your notes and every note in that folder — and the
-folders inside it — picks it up. There is one in this vault already. Folder
-styles apply only inside the preview: a stylesheet in a vault can never restyle
-NoteBrowse itself.
+folders inside it — picks it up. There is one in this vault already. Open
+`Dramatic/Poster.md` for a Tailwind-styled folder, and `Gallery.html` for an
+HTML note.
 
 Try adding this to `_note.css` and watching the preview change:
 

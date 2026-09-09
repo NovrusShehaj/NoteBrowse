@@ -8,6 +8,7 @@ export type AppSettings = {
    * "system" | "light" | "dark" | "hc"
    */
   theme: string;
+  reduceMotion: string;
   /**
    * Idle delay before an autosave, in milliseconds. 0 disables autosave.
    */

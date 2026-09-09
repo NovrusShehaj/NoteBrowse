@@ -51,9 +51,10 @@ changes to that note, the app raises a conflict and lets them choose.
 
 ## Files to leave alone
 
-- **`.notebrowse/`** is NoteBrowse's own state: workspace settings, trust
-  decisions, and the MCP policy file. Editing it changes how the app behaves.
-  Do not write here.
+- **`.notebrowse/`** is NoteBrowse's own state: workspace settings and the
+  optional MCP policy file. Trust decisions live in the app's data directory,
+  not in this folder. Editing `.notebrowse/` still changes how the app
+  behaves. Do not write here.
 - **`_note.css`** and **`_note.tailwind.css`** style every note in their folder
   and below. Changing one changes how the user sees their notes — including how
   a diff you are asking them to review is displayed. Treat them as you would a

@@ -37,7 +37,11 @@ pub fn entry_for(provider_id: &str) -> CommandResult<Entry> {
 /// Store a key. The value is moved straight into the keychain and is not logged,
 /// echoed, or kept in memory beyond this call.
 #[tauri::command]
-pub fn secrets_set(provider_id: String, secret: String) -> CommandResult<()> {
+pub fn secrets_set(
+    state: State<'_, AppState>,
+    provider_id: String,
+    secret: String,
+) -> CommandResult<()> {
     if secret.trim().is_empty() {
         return Err(CommandError::new(
             "empty_secret",
@@ -47,7 +51,7 @@ pub fn secrets_set(provider_id: String, secret: String) -> CommandResult<()> {
     entry_for(&provider_id)?
         .set_password(&secret)
         .map_err(|e| CommandError::new("keychain", format!("could not save the key: {e}")))?;
-    tracing::info!(provider = %provider_id, "stored a provider key in the keychain");
+    providers::update_key_hint(&state.paths, &provider_id, providers::key_hint(&secret))?;
     Ok(())
 }
 
@@ -63,10 +67,10 @@ pub fn secrets_has(provider_id: String) -> CommandResult<bool> {
 }
 
 #[tauri::command]
-pub fn secrets_delete(provider_id: String) -> CommandResult<()> {
+pub fn secrets_delete(state: State<'_, AppState>, provider_id: String) -> CommandResult<()> {
     match entry_for(&provider_id)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => {
-            tracing::info!(provider = %provider_id, "removed a provider key");
+            providers::update_key_hint(&state.paths, &provider_id, None)?;
             Ok(())
         }
         Err(e) => Err(CommandError::new("keychain", e.to_string())),
@@ -91,6 +95,28 @@ pub fn providers_upsert(
     state: State<'_, AppState>,
     provider: Provider,
 ) -> CommandResult<Vec<Provider>> {
+    if provider.id.is_empty()
+        || provider.id.len() > 64
+        || !provider
+            .id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(CommandError::new(
+            "bad_provider",
+            "A provider id may only contain letters, numbers, hyphens, and underscores.",
+        ));
+    }
+    if provider.label.trim().is_empty() || provider.model.trim().is_empty() {
+        return Err(CommandError::new(
+            "bad_provider",
+            "A provider needs a label and a model name.",
+        ));
+    }
+
+    let mut provider = provider;
+    providers::pin_builtin(&mut provider);
+
     if !providers::is_acceptable_url(&provider.base_url) {
         return Err(CommandError::new(
             "bad_base_url",
@@ -100,6 +126,11 @@ pub fn providers_upsert(
     providers::allowed_host(&provider)?;
 
     let mut providers_list = providers::load(&state.paths);
+    provider.key_hint = providers_list
+        .iter()
+        .find(|p| p.id == provider.id)
+        .and_then(|p| p.key_hint.clone());
+    provider.has_key = false;
     match providers_list.iter_mut().find(|p| p.id == provider.id) {
         Some(existing) => *existing = provider,
         None => providers_list.push(provider),
@@ -113,11 +144,17 @@ pub fn providers_remove(
     state: State<'_, AppState>,
     provider_id: String,
 ) -> CommandResult<Vec<Provider>> {
+    if providers::is_builtin_id(&provider_id) {
+        return Err(CommandError::new(
+            "builtin_provider",
+            "Built-in providers cannot be removed.",
+        ));
+    }
     let mut list = providers::load(&state.paths);
     list.retain(|p| p.id != provider_id);
     providers::save(&state.paths, &list)?;
     // Removing a provider removes its key too: leaving an orphaned secret in
     // the keychain would be a surprise.
-    let _ = secrets_delete(provider_id);
+    secrets_delete(state.clone(), provider_id)?;
     providers_list(state)
 }

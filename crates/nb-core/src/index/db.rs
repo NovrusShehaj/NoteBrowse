@@ -466,6 +466,29 @@ impl Index {
         Ok(rows.filter_map(Result::ok).collect())
     }
 
+    /// Notes most recently written on disk, newest first.
+    pub fn recent_notes(&self, limit: usize) -> Result<Vec<FileRow>, IndexError> {
+        let limit = limit.clamp(1, 200);
+        let mut stmt = self.conn.prepare(
+            "SELECT path, title, kind, ext, size, mtime, hash FROM files
+             WHERE kind IN ('markdown','html')
+             ORDER BY mtime DESC
+             LIMIT ?1",
+        )?;
+        let rows = stmt.query_map([limit as i64], |r| {
+            Ok(FileRow {
+                path: r.get(0)?,
+                title: r.get(1)?,
+                kind: r.get(2)?,
+                ext: r.get(3)?,
+                size: r.get::<_, i64>(4)? as u64,
+                mtime_ms: r.get(5)?,
+                hash: r.get(6)?,
+            })
+        })?;
+        Ok(rows.filter_map(Result::ok).collect())
+    }
+
     /// Full-text search with BM25 ranking, snippets, and `tag:`/`path:`/`ext:`
     /// filters.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>, IndexError> {

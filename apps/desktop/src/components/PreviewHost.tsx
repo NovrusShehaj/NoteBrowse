@@ -5,6 +5,7 @@ import type { PreviewFrameConfig } from '@notebrowse/shared-types';
 import * as ipc from '@/ipc/commands';
 import { describeError } from '@/ipc/error';
 import { toast } from '@/lib/toast';
+import { useSettings } from '@/stores/settings';
 
 /**
  * The messages a preview frame is allowed to send.
@@ -80,6 +81,9 @@ interface Props {
    * the iframe is what ends whatever it was running.
    */
   stopped?: boolean;
+  /** Drive the preview's scroll from the editor. */
+  scrollRatio?: number | null;
+  onScroll?: (ratio: number) => void;
 }
 
 let consoleId = 1;
@@ -108,8 +112,16 @@ export function PreviewHost({
   onNavigate,
   onHeartbeat,
   stopped = false,
+  scrollRatio,
+  onScroll,
 }: Props): React.JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
+  const scheme = useSettings((s) => s.resolvedTheme);
+  const fontSize = useSettings((s) => s.settings.editorFontSize);
+  const sendAppearance = useCallback(() => {
+    frame.current?.contentWindow?.postMessage({ type: 'nb:theme', scheme, fontSize }, '*');
+  }, [scheme, fontSize]);
+  useEffect(sendAppearance, [sendAppearance]);
   const [config, setConfig] = useState<PreviewFrameConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -144,6 +156,7 @@ export function PreviewHost({
       // path *it* opened, never the one in the message.
       switch (message.type) {
         case 'nb:ready':
+          sendAppearance();
           onTitle?.(message.title);
           onHeartbeat?.();
           break;
@@ -184,16 +197,27 @@ export function PreviewHost({
           onHeartbeat?.();
           break;
         case 'nb:scroll':
+          onScroll?.(message.ratio);
           break;
       }
     },
-    [onConsole, onTitle, onNavigate, onHeartbeat, path, vaultId],
+    [onConsole, onTitle, onNavigate, onHeartbeat, onScroll, path, vaultId, sendAppearance],
   );
 
   useEffect(() => {
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
   }, [handleMessage]);
+
+  useEffect(() => {
+    const win = frame.current?.contentWindow;
+    if (!win || scrollRatio === null || scrollRatio === undefined) return;
+    try {
+      win.postMessage({ type: 'nb:scroll-to', ratio: scrollRatio }, '*');
+    } catch {
+      /* Opaque origin: a throw here just means the frame is not ready. */
+    }
+  }, [scrollRatio]);
 
   const src = useMemo(() => {
     if (!config) return undefined;
@@ -242,7 +266,7 @@ export function PreviewHost({
       sandbox={config.sandbox}
       allow={config.allow}
       referrerPolicy="no-referrer"
-      className="h-full w-full border-0 bg-white"
+      className="h-full w-full border-0 bg-canvas"
       data-testid="preview-frame"
       data-nb-trust={config.trust}
     />

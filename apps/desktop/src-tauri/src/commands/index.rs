@@ -173,6 +173,18 @@ pub fn index_outline(
         .collect())
 }
 
+/// Notes most recently written on disk, for the recents list.
+#[tauri::command]
+pub fn index_recent_notes(
+    state: State<'_, AppState>,
+    vault_id: String,
+    limit: Option<u32>,
+) -> CommandResult<Vec<FileRow>> {
+    let vault = state.vault(&vault_id)?;
+    let limit = clamp(limit).min(30);
+    vault.index.with(|index| index.recent_notes(limit))
+}
+
 /// Note suggestions for `[[` autocomplete in the editor.
 #[tauri::command]
 pub fn index_suggest_notes(

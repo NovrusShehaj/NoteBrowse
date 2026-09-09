@@ -61,10 +61,20 @@ test.describe('accessibility', () => {
     await page.keyboard.press('ControlOrMeta+,');
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    for (const tab of ['Editor', 'Keys', 'AI', 'Privacy']) {
+    for (const tab of ['Appearance', 'Editor', 'Keys', 'AI', 'Privacy']) {
       await dialog.getByRole('tab', { name: tab }).click();
       const violations = await seriousViolations(page);
       expect(describeViolations(violations), `on the ${tab} tab`).toBe('');
+    }
+  });
+
+  test('settings AI has key fields for Cursor, Gemini, and OpenRouter', async ({ page }) => {
+    await openVault(page);
+    await page.keyboard.press('ControlOrMeta+,');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('tab', { name: 'AI' }).click();
+    for (const name of ['Anthropic', 'OpenAI', 'Cursor', 'Gemini', 'OpenRouter', 'xAI']) {
+      await expect(dialog.getByLabel(`API key for ${name}`)).toBeVisible();
     }
   });
 
@@ -143,4 +153,50 @@ test.describe('states', () => {
     await page.getByRole('button', { name: 'Assistant' }).click();
     await expect(page.getByPlaceholder(/Add an API key/i)).toBeVisible();
   });
+});
+
+test('appearance applies immediately and reset preserves editor behavior', async ({ page }) => {
+  await openVault(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Theme', { exact: true }).selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await dialog.getByLabel('Editor font size', { exact: true }).fill('32');
+  await expect(page.locator('html')).toHaveCSS('--nb-editor-font-size', '32px');
+  await dialog.getByLabel('Reduced motion').selectOption('reduce');
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce');
+  await dialog
+    .getByLabel('Editor font preset')
+    .selectOption('ui-sans-serif, system-ui, sans-serif');
+  await expect(page.locator('html')).toHaveCSS(
+    '--nb-editor-font-family',
+    'ui-sans-serif, system-ui, sans-serif',
+  );
+  await dialog.getByRole('button', { name: 'Reset appearance to defaults' }).click();
+  await expect(dialog.getByLabel('Theme', { exact: true })).toHaveValue('system');
+  await expect(page.locator('html')).toHaveCSS('--nb-editor-font-size', '14px');
+});
+
+test('provider key input is write-only and probes saved credentials', async ({ page }) => {
+  await openVault(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('tab', { name: 'AI', exact: true }).click();
+  const key = dialog.getByLabel('API key for xAI');
+  const probe = dialog.getByRole('button', { name: 'Test connection to xAI' });
+  await expect(key).toHaveValue('');
+  await expect(probe).toBeDisabled();
+  await key.fill('synthetic-test-abcd');
+  await probe.click();
+  await expect(key).toHaveValue('');
+  await expect(dialog.getByText('Configured · ••••abcd')).toBeVisible();
+  await expect(dialog.getByText('Connection succeeded.', { exact: true })).toBeVisible();
+  await key.fill('synthetic-replace-wxyz');
+  const card = key.locator('../..');
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(key).toHaveValue('');
+  await expect(dialog.getByText('Configured · ••••wxyz')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Remove the xAI key' }).click();
+  await expect(probe).toBeDisabled();
+  await expect(dialog.getByText('Configured · ••••wxyz')).toHaveCount(0);
 });

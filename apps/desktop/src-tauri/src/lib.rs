@@ -18,7 +18,7 @@ mod shim;
 mod state;
 mod trust;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 use crate::appdata::Paths;
 use crate::state::AppState;
@@ -56,7 +56,38 @@ pub fn run() {
                 cache = %paths.cache_dir().display(),
                 "NoteBrowse starting"
             );
+            let settings = appdata::read_json_lenient::<commands::app::AppSettings>(&paths.settings_file())
+                .unwrap_or_default().sanitized();
+            // Document-start injection is native, not an inline script allowed by CSP.
+            // Guard subframes because Windows also injects initialization scripts there.
+            let script = format!(r#"(() => {{
+                if (window !== window.top) return;
+                const preference = {};
+                const theme = preference === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : preference;
+                const apply = () => {{
+                    if (!document.documentElement) return false;
+                    document.documentElement.dataset.theme = theme;
+                    document.documentElement.style.colorScheme = theme === 'hc' ? 'dark' : theme;
+                    return true;
+                }};
+                if (!apply()) {{
+                    const observer = new MutationObserver(() => {{ if (apply()) observer.disconnect(); }});
+                    observer.observe(document, {{childList: true, subtree: true}});
+                }}
+            }})();"#, serde_json::to_string(&settings.theme)?);
             app.manage(AppState::new(paths).map_err(|e| std::io::Error::other(e.to_string()))?);
+            let window = tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                .initialization_script(script)
+                .build()?;
+            let resolved = resolve_theme(&settings.theme, window.theme()? == tauri::Theme::Dark);
+            let color = match resolved {
+                "dark" => tauri::window::Color(23, 23, 26, 255),
+                "hc" => tauri::window::Color(0, 0, 0, 255),
+                _ => tauri::window::Color(250, 249, 247, 255),
+            };
+            window.set_background_color(Some(color))?;
+            window.show()?;
+            let _ = window.set_focus();
 
             #[cfg(debug_assertions)]
             if std::env::var_os("NB_DEVTOOLS").is_some() {
@@ -78,10 +109,13 @@ pub fn run() {
             commands::app::app_clear_draft,
             commands::app::app_get_settings,
             commands::app::app_info,
+            commands::app::app_finish_close,
             commands::app::app_list_drafts,
+            commands::app::app_load_agent_session,
             commands::app::app_load_session,
             commands::app::app_log,
             commands::app::app_pick_folder,
+            commands::app::app_save_agent_session,
             commands::app::app_save_draft,
             commands::app::app_save_session,
             commands::app::app_set_settings,
@@ -92,6 +126,7 @@ pub fn run() {
             commands::index::index_outgoing_links,
             commands::index::index_outline,
             commands::index::index_quick_open,
+            commands::index::index_recent_notes,
             commands::index::index_rescan,
             commands::index::index_search,
             commands::index::index_state,
@@ -99,6 +134,7 @@ pub fn run() {
             commands::index::index_tags,
             commands::index::index_unresolved_links,
             commands::net::net_cancel,
+            commands::net::net_probe,
             commands::net::net_request_stream,
             commands::preview::note_toggle_task,
             commands::preview::preview_config,
@@ -127,14 +163,52 @@ pub fn run() {
             commands::vault::vault_list_dir,
             commands::vault::vault_open,
             commands::vault::vault_read_text,
+            commands::vault::vault_import_attachment,
             commands::vault::vault_rename,
             commands::vault::vault_rename_preview,
+            commands::vault::vault_save_as,
             commands::vault::vault_restore_from_trash,
             commands::vault::vault_set_draft,
             commands::vault::vault_set_workspace,
             commands::vault::vault_stat,
             commands::vault::vault_write_text,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running NoteBrowse");
+        .build(tauri::generate_context!())
+        .expect("error while building NoteBrowse")
+        .run(|app, event| {
+            // Native Quit (including Cmd+Q) must flush just like window close.
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+                if let Some(window) = app.get_webview_window("main") {
+                    api.prevent_exit();
+                    let _ = window.emit("settings:close", ());
+                }
+            }
+        });
+}
+
+fn resolve_theme(theme: &str, os_dark: bool) -> &'static str {
+    match theme {
+        "light" => "light",
+        "dark" => "dark",
+        "hc" => "hc",
+        _ if os_dark => "dark",
+        _ => "light",
+    }
+}
+
+#[cfg(test)]
+mod theme_tests {
+    #[test]
+    fn resolves_preference_and_os() {
+        for (preference, dark, expected) in [
+            ("system", true, "dark"),
+            ("system", false, "light"),
+            ("hc", false, "hc"),
+            ("dark", false, "dark"),
+            ("light", true, "light"),
+            ("bad", true, "dark"),
+        ] {
+            assert_eq!(super::resolve_theme(preference, dark), expected);
+        }
+    }
 }

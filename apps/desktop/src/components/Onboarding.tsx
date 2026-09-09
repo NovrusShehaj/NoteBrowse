@@ -17,6 +17,7 @@ import { useVault } from '@/stores/vault';
 export function Onboarding(): React.JSX.Element {
   const [recents, setRecents] = useState<RecentVault[]>([]);
   const [pendingInit, setPendingInit] = useState<string | null>(null);
+  const [writeAgents, setWriteAgents] = useState(true);
   const [busy, setBusy] = useState(false);
   const open = useVault((s) => s.open);
 
@@ -30,11 +31,17 @@ export function Onboarding(): React.JSX.Element {
   useEffect(refreshRecents, [refreshRecents]);
 
   const openPath = useCallback(
-    async (path: string, initialize: boolean) => {
+    async (path: string, initialize: boolean, options?: { writeAgentsMd?: boolean }) => {
       setBusy(true);
       try {
-        await open(path, initialize);
+        const vault = await open(path, initialize);
         setPendingInit(null);
+        if (options?.writeAgentsMd) {
+          await ipc.writeAgentsMd(vault.id, false).catch((error: unknown) => {
+            if (error instanceof NbError && error.code === 'already_exists') return;
+            toast.error(describeError(error));
+          });
+        }
       } catch (error) {
         if (error instanceof NbError && error.code === 'needs_init') {
           setPendingInit(path);
@@ -48,14 +55,17 @@ export function Onboarding(): React.JSX.Element {
     [open],
   );
 
-  const choose = useCallback(async () => {
-    try {
-      const path = await ipc.pickFolder();
-      if (path) await openPath(path, false);
-    } catch (error) {
-      toast.error(describeError(error));
-    }
-  }, [openPath]);
+  const choose = useCallback(
+    async (initialize: boolean) => {
+      try {
+        const path = await ipc.pickFolder(initialize);
+        if (path) await openPath(path, initialize);
+      } catch (error) {
+        toast.error(describeError(error));
+      }
+    },
+    [openPath],
+  );
 
   return (
     <main className="flex h-full items-center justify-center p-8">
@@ -84,12 +94,24 @@ export function Onboarding(): React.JSX.Element {
               <span className="nb-selectable font-mono">{pendingInit}</span> to hold its vault id
               and workspace settings. Your notes are not changed.
             </p>
+            <label className="mb-3 flex items-start gap-2 text-[12px]">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={writeAgents}
+                onChange={(e) => setWriteAgents(e.target.checked)}
+              />
+              <span>
+                Also write an <code>AGENTS.md</code> describing this vault for command-line agents.
+                It is a document, not a permission — nothing in it can grant access.
+              </span>
+            </label>
             <div className="flex gap-2">
               <button
                 type="button"
                 className="bg-accent text-white rounded-nb px-3 py-1.5 text-[12px] font-medium hover:bg-accent-hover nb-motion"
                 disabled={busy}
-                onClick={() => void openPath(pendingInit, true)}
+                onClick={() => void openPath(pendingInit, true, { writeAgentsMd: writeAgents })}
               >
                 Set up vault
               </button>
@@ -108,7 +130,7 @@ export function Onboarding(): React.JSX.Element {
           <button
             type="button"
             className="border-line hover:bg-hover flex flex-1 items-center gap-2 rounded-nb border px-3 py-2 text-[13px] nb-motion"
-            onClick={() => void choose()}
+            onClick={() => void choose(false)}
             disabled={busy}
           >
             <FolderOpen size={16} aria-hidden /> Open folder…
@@ -116,7 +138,7 @@ export function Onboarding(): React.JSX.Element {
           <button
             type="button"
             className="border-line hover:bg-hover flex flex-1 items-center gap-2 rounded-nb border px-3 py-2 text-[13px] nb-motion"
-            onClick={() => void choose()}
+            onClick={() => void choose(true)}
             disabled={busy}
           >
             <FolderPlus size={16} aria-hidden /> New vault…

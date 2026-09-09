@@ -520,3 +520,41 @@ fn mime_for(ext: Option<&str>) -> &'static str {
         _ => "application/octet-stream",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_preview_origin_is_not_the_application_origin() {
+        let preview = origin();
+        assert!(
+            preview.starts_with("nbpreview:") || preview.contains("nbpreview.localhost"),
+            "{preview}"
+        );
+        assert!(
+            !app_origins().split_whitespace().any(|o| o == preview),
+            "the preview must not share an origin with the app"
+        );
+    }
+
+    #[test]
+    fn preview_urls_encode_each_path_segment() {
+        let url = preview_url("vault-1", "Notes/A file.md");
+        assert!(url.contains("vault-1"));
+        assert!(url.contains("Notes"));
+        assert!(url.contains("A%20file.md") || url.contains("A file.md"));
+        assert!(!url.contains(".."));
+    }
+
+    #[test]
+    fn a_traversing_preview_path_is_still_a_string_for_resolve() {
+        // The handler does not pre-strip `..`; VaultRoot::resolve is the gate.
+        // Decoding must not turn a segment into an absolute path.
+        assert_eq!(
+            decode("Notes%2F..%2FSecret.md").as_deref(),
+            Some("Notes/../Secret.md")
+        );
+        assert_eq!(decode("%2Fetc%2Fpasswd").as_deref(), Some("/etc/passwd"));
+    }
+}

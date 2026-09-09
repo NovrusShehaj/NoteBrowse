@@ -6,7 +6,7 @@
       "file": "static-script.html",
       "name": "static-script",
       "path": "hostile/static.html",
-      "sandbox": "",
+      "sandbox": "allow-scripts",
       "trust": "static"
     },
     {
@@ -33,7 +33,7 @@
       "file": "navigation.html",
       "name": "navigation",
       "path": "hostile/navigation.html",
-      "sandbox": "",
+      "sandbox": "allow-scripts",
       "trust": "static"
     },
     {
@@ -42,7 +42,7 @@
       "file": "hostile-styles.html",
       "name": "hostile-styles",
       "path": "hostile/styles.html",
-      "sandbox": "",
+      "sandbox": "allow-scripts",
       "trust": "static"
     },
     {
@@ -51,7 +51,7 @@
       "file": "markdown-injection.html",
       "name": "markdown-injection",
       "path": "hostile/note.md",
-      "sandbox": "",
+      "sandbox": "allow-scripts",
       "trust": "static"
     }
   ],

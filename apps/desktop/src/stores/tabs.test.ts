@@ -11,6 +11,7 @@ vi.mock('@/ipc/commands', () => ({
   saveDraft: vi.fn(async () => undefined),
   clearDraft: vi.fn(async () => undefined),
   setDraftForPreview: vi.fn(async () => undefined),
+  saveAs: vi.fn(),
 }));
 
 const ipc = await import('@/ipc/commands');
@@ -165,6 +166,26 @@ describe('tabs and buffers', () => {
     await useTabs.getState().openFile(VAULT, 'photo.png');
     expect(ipc.readText).not.toHaveBeenCalled();
     expect(useTabs.getState().tabs).toHaveLength(0);
+  });
+
+  it('restores a crash draft into a dirty buffer without writing', async () => {
+    vi.mocked(ipc.readText).mockResolvedValue(file('a.md', 'on disk'));
+    await useTabs.getState().restoreDraft(VAULT, 'a.md', 'recovered typing');
+    const buffer = useTabs.getState().buffers['a.md'];
+    expect(buffer?.content).toBe('recovered typing');
+    expect(buffer?.saved).toBe('on disk');
+    expect(buffer?.recoveredDraft).toBe(true);
+    expect(useTabs.getState().isDirty('a.md')).toBe(true);
+    expect(ipc.writeText).not.toHaveBeenCalled();
+  });
+
+  it('asks the host to save as a new vault path', async () => {
+    vi.mocked(ipc.readText).mockImplementation(async (_v: string, p: string) => file(p, 'body'));
+    vi.mocked(ipc.saveAs).mockResolvedValue('copy.md');
+    await useTabs.getState().openFile(VAULT, 'a.md');
+    await useTabs.getState().saveAs(VAULT, 'a.md');
+    expect(ipc.saveAs).toHaveBeenCalledWith(VAULT, 'a.md', 'body');
+    expect(useTabs.getState().activePath).toBe('copy.md');
   });
 
   it('autosaves after the configured idle delay', async () => {

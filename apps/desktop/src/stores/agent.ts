@@ -12,6 +12,7 @@ import {
   SessionRunner,
   createVaultTools,
   newSession,
+  forPersistence,
   type PermissionAnswer,
   type PermissionPrompt,
   type RunnerEvent,
@@ -43,10 +44,13 @@ const SYSTEM_PROMPT = [
 /** A proposal, with what has happened to it. */
 export interface PanelProposal {
   changeSet: ChangeSet;
-  status: 'proposed' | 'applied' | 'undone' | 'failed';
+  status: 'proposed' | 'applied' | 'undone' | 'failed' | 'rejected';
   ops: number;
   error?: string;
 }
+
+export type ContextChip =
+  { kind: 'file'; path: string } | { kind: 'folder'; path: string } | { kind: 'vault' };
 
 interface PendingPrompt {
   prompt: PermissionPrompt;
@@ -72,6 +76,10 @@ interface AgentStore {
   answer: (answer: PermissionAnswer) => void;
   apply: (vaultId: string, changeSetId: string) => Promise<void>;
   undo: (vaultId: string, changeSetId: string) => Promise<void>;
+  reject: (changeSetId: string) => void;
+  chips: ContextChip[];
+  addChip: (chip: ContextChip) => void;
+  removeChip: (index: number) => void;
   reset: () => void;
 }
 
@@ -97,14 +105,19 @@ export const useAgent = create<AgentStore>((set, get) => ({
   proposals: [],
   pending: null,
   error: null,
+  chips: [],
 
   init: async (vaultId) => {
     const providers = await ipc.listProviders().catch(() => []);
     const usable = providers.find((p) => p.hasKey) ?? providers[0] ?? null;
+    const stored = await ipc.loadAgentSession(vaultId).catch(() => null);
+    const restored = parseStoredSession(stored, vaultId, usable?.id ?? '', usable?.model ?? '');
     set({
       providers,
-      providerId: get().providerId ?? usable?.id ?? null,
-      session: get().session ?? newSession(vaultId, usable?.id ?? '', usable?.model ?? ''),
+      providerId: get().providerId ?? restored.session.providerId ?? usable?.id ?? null,
+      session: get().session ?? restored.session,
+      transcript: get().transcript.length > 0 ? get().transcript : restored.transcript,
+      proposals: get().proposals.length > 0 ? get().proposals : restored.proposals,
     });
   },
 
@@ -126,6 +139,7 @@ export const useAgent = create<AgentStore>((set, get) => ({
 
     const proposals = new ProposalBuilder();
     const tools = createVaultTools({ proposals });
+    const chipPrefix = formatChips(get().chips);
     permissions = new PermissionClient(
       host,
       (prompt) =>
@@ -135,7 +149,8 @@ export const useAgent = create<AgentStore>((set, get) => ({
 
     abort = new AbortController();
     const messages = toModelMessages(get().transcript);
-    messages.push({ role: 'user', content: [{ type: 'text', text }] });
+    const outbound = chipPrefix ? `${chipPrefix}\n\n${text}` : text;
+    messages.push({ role: 'user', content: [{ type: 'text', text: outbound }] });
 
     set((s) => ({
       running: true,
@@ -177,6 +192,7 @@ export const useAgent = create<AgentStore>((set, get) => ({
           proposals: [...s.proposals, { changeSet, status: 'proposed', ops: changeSet.ops.length }],
         }));
       }
+      persistSession(vaultId);
     }
   },
 
@@ -215,6 +231,7 @@ export const useAgent = create<AgentStore>((set, get) => ({
         ),
       }));
       toast.success('Changes applied.');
+      persistSession(vaultId);
     } catch (error) {
       const message = describeError(error);
       set((s) => ({
@@ -235,10 +252,26 @@ export const useAgent = create<AgentStore>((set, get) => ({
         ),
       }));
       toast.success('Changes undone.');
+      persistSession(vaultId);
     } catch (error) {
       toast.error(describeError(error));
     }
   },
+
+  reject: (changeSetId) => {
+    set((s) => ({
+      proposals: s.proposals.map((p) =>
+        p.changeSet.id === changeSetId ? { ...p, status: 'rejected' } : p,
+      ),
+    }));
+  },
+
+  addChip: (chip) =>
+    set((s) => ({
+      chips: s.chips.some((c) => chipEquals(c, chip)) ? s.chips : [...s.chips, chip],
+    })),
+
+  removeChip: (index) => set((s) => ({ chips: s.chips.filter((_, i) => i !== index) })),
 
   reset: () => {
     abort?.abort();
@@ -251,6 +284,7 @@ export const useAgent = create<AgentStore>((set, get) => ({
       pending: null,
       error: null,
       running: false,
+      chips: [],
     });
   },
 }));
@@ -332,8 +366,10 @@ function applyEvent(set: Set, assistantId: string, event: RunnerEvent): void {
     case 'proposal':
       return;
 
-    default:
-      return;
+    default: {
+      const _never: never = event;
+      return _never;
+    }
   }
 }
 
@@ -357,4 +393,93 @@ function toModelMessages(
     }
   }
   return out;
+}
+
+function formatChips(chips: ContextChip[]): string {
+  if (chips.length === 0) return '';
+  const lines = chips.map((chip) => {
+    switch (chip.kind) {
+      case 'file':
+        return `- Note: ${chip.path}`;
+      case 'folder':
+        return `- Folder: ${chip.path || '(vault root)'}`;
+      case 'vault':
+        return '- Scope: the whole vault (use search_vault / list_folder)';
+      default: {
+        const _never: never = chip;
+        return _never;
+      }
+    }
+  });
+  return `Context the user attached:\n${lines.join('\n')}`;
+}
+
+function chipEquals(a: ContextChip, b: ContextChip): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'vault' || b.kind === 'vault') return a.kind === 'vault' && b.kind === 'vault';
+  return a.path === b.path;
+}
+
+function persistSession(vaultId: string): void {
+  const state = useAgent.getState();
+  const session = state.session ?? newSession(vaultId, state.providerId ?? '', '');
+  const stored = forPersistence({
+    ...session,
+    vaultId,
+    transcript: state.transcript,
+    proposals: state.proposals.map((p) => ({
+      changeSet: p.changeSet,
+      status:
+        p.status === 'failed' ? 'conflicted' : p.status === 'rejected' ? 'rejected' : p.status,
+      atMs: Date.now(),
+    })),
+    usage: session.usage,
+    updatedMs: Date.now(),
+  });
+  void ipc.saveAgentSession(vaultId, stored).catch(() => undefined);
+}
+
+function parseStoredSession(
+  raw: unknown,
+  vaultId: string,
+  providerId: string,
+  model: string,
+): { session: Session; transcript: TranscriptItem[]; proposals: PanelProposal[] } {
+  const fallback = {
+    session: newSession(vaultId, providerId, model),
+    transcript: [] as TranscriptItem[],
+    proposals: [] as PanelProposal[],
+  };
+  if (!raw || typeof raw !== 'object') return fallback;
+  const value = raw as {
+    transcript?: TranscriptItem[];
+    proposals?: { changeSet: ChangeSet; status: string }[];
+    usage?: Session['usage'];
+    id?: string;
+    providerId?: string;
+    model?: string;
+  };
+  // Grants and permission mode are not read, even if an older file had them.
+  const session = {
+    ...newSession(vaultId, value.providerId ?? providerId, value.model ?? model),
+    id: typeof value.id === 'string' ? value.id : newSession(vaultId, providerId, model).id,
+    usage: value.usage ?? {},
+    transcript: Array.isArray(value.transcript) ? value.transcript : [],
+  };
+  const proposals: PanelProposal[] = Array.isArray(value.proposals)
+    ? value.proposals
+        .filter((p) => p && p.changeSet && Array.isArray(p.changeSet.ops))
+        .map((p) => ({
+          changeSet: p.changeSet,
+          status:
+            p.status === 'applied' ||
+            p.status === 'undone' ||
+            p.status === 'rejected' ||
+            p.status === 'failed'
+              ? p.status
+              : 'proposed',
+          ops: p.changeSet.ops.length,
+        }))
+    : [];
+  return { session, transcript: session.transcript, proposals };
 }

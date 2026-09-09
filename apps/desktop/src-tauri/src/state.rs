@@ -301,22 +301,43 @@ pub fn load_or_init_manifest(
 /// user sees is a working example of both halves of NoteBrowse rather than an
 /// empty pane. An existing folder full of notes gets nothing added to it.
 pub fn write_starter_content(root: &VaultRoot) -> CommandResult<()> {
-    let welcome = root.resolve("Welcome.md")?;
-    if !welcome.abs().exists() {
-        nb_core::vault::io::write_atomic(
-            &welcome,
-            include_str!("../starter/Welcome.md").as_bytes(),
-            &nb_core::vault::WriteGuard::MustNotExist,
-        )?;
+    write_starter_file(root, "Welcome.md", include_str!("../starter/Welcome.md"))?;
+    write_starter_file(
+        root,
+        nb_core::vault::NOTE_CSS,
+        include_str!("../starter/_note.css"),
+    )?;
+    write_starter_file(
+        root,
+        "Gallery.html",
+        include_str!("../starter/Gallery.html"),
+    )?;
+    write_starter_file(
+        root,
+        "Dramatic/_note.tailwind.css",
+        include_str!("../starter/Dramatic/_note.tailwind.css"),
+    )?;
+    write_starter_file(
+        root,
+        "Dramatic/Poster.md",
+        include_str!("../starter/Dramatic/Poster.md"),
+    )?;
+    Ok(())
+}
+
+fn write_starter_file(root: &VaultRoot, rel: &str, contents: &str) -> CommandResult<()> {
+    let path = root.resolve(rel)?;
+    if path.abs().exists() {
+        return Ok(());
     }
-    let style = root.resolve(nb_core::vault::NOTE_CSS)?;
-    if !style.abs().exists() {
-        nb_core::vault::io::write_atomic(
-            &style,
-            include_str!("../starter/_note.css").as_bytes(),
-            &nb_core::vault::WriteGuard::MustNotExist,
-        )?;
+    if let Some(parent) = path.abs().parent() {
+        fs::create_dir_all(parent)?;
     }
+    nb_core::vault::io::write_atomic(
+        &path,
+        contents.as_bytes(),
+        &nb_core::vault::WriteGuard::MustNotExist,
+    )?;
     Ok(())
 }
 
@@ -428,7 +449,11 @@ pub fn open_vault(
         trash_dir: paths.trash_dir(&manifest.id),
     });
 
-    vault.start_watcher(app)?;
+    if let Err(error) = vault.start_watcher(app) {
+        // A vault you cannot watch is still a vault you can edit. Live reload
+        // is missing; opening must not be.
+        tracing::error!(error = %error, "could not watch the vault folder");
+    }
     state.insert(Arc::clone(&vault));
     Ok(vault)
 }

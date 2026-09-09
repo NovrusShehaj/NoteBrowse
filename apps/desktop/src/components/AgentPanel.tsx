@@ -22,10 +22,13 @@ import {
   Undo2,
   Wrench,
 } from 'lucide-react';
-import type { PermissionMode } from '@notebrowse/shared-types';
+import type { ChangeOp, PermissionMode } from '@notebrowse/shared-types';
 import type { TranscriptItem } from '@notebrowse/agent-core';
 
+import { TextMergeView } from '@/components/TextMergeView';
+import { dirname } from '@/lib/paths';
 import { useAgent, type PanelProposal } from '@/stores/agent';
+import { useTabs } from '@/stores/tabs';
 import { useVault } from '@/stores/vault';
 
 const MODES: { id: PermissionMode; label: string; hint: string }[] = [
@@ -57,6 +60,7 @@ export function AgentPanel(): React.JSX.Element {
   const providers = useAgent((s) => s.providers);
   const providerId = useAgent((s) => s.providerId);
   const error = useAgent((s) => s.error);
+  const usage = useAgent((s) => s.session?.usage);
   const [draft, setDraft] = useState('');
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -93,6 +97,12 @@ export function AgentPanel(): React.JSX.Element {
         <label className="sr-only" htmlFor="agent-provider">
           Provider
         </label>
+        {usage &&
+        (typeof usage.inputTokens === 'number' || typeof usage.outputTokens === 'number') ? (
+          <span className="text-muted font-mono text-[10px]" title="Token usage this session">
+            {usage.inputTokens ?? '—'}↑ {usage.outputTokens ?? '—'}↓
+          </span>
+        ) : null}
         <select
           id="agent-provider"
           className="border-line bg-sunken text-muted rounded-nb border px-1 py-0.5 text-[11px]"
@@ -131,6 +141,8 @@ export function AgentPanel(): React.JSX.Element {
       </div>
 
       {pending ? <PermissionCard /> : null}
+
+      <ChipRow />
 
       <form
         className="border-line border-t p-2"
@@ -256,8 +268,10 @@ function TranscriptRow({ item }: { item: TranscriptItem }): React.JSX.Element | 
     case 'permission':
       return null;
 
-    default:
-      return null;
+    default: {
+      const _never: never = item;
+      return _never;
+    }
   }
 }
 
@@ -399,24 +413,36 @@ function ProposalCard({
       </button>
       {open ? (
         <div className="border-line border-t px-2 py-1.5">
-          <ul className="text-muted space-y-0.5 text-[10px]">
+          <ul className="text-muted space-y-2 text-[10px]">
             {changeSet.ops.map((op, index) => (
-              <li key={`${op.op}-${index}`} className="truncate font-mono">
-                {op.op === 'rename' ? `${op.op} ${op.from} → ${op.to}` : `${op.op} ${op.path}`}
+              <li key={`${op.op}-${index}`}>
+                <p className="truncate font-mono">
+                  {op.op === 'rename' ? `${op.op} ${op.from} → ${op.to}` : `${op.op} ${op.path}`}
+                </p>
+                <OpDiff op={op} />
               </li>
             ))}
           </ul>
           {proposal.error ? <p className="text-danger mt-1 text-[10px]">{proposal.error}</p> : null}
           <div className="mt-2 flex gap-1.5">
             {status === 'proposed' || status === 'failed' ? (
-              <button
-                type="button"
-                className="rounded-nb bg-accent text-accent-text nb-motion flex items-center gap-1 px-2 py-1 text-[11px]"
-                onClick={() => void useAgent.getState().apply(vaultId, changeSet.id)}
-              >
-                <Check size={12} aria-hidden />
-                Apply
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="rounded-nb bg-accent text-accent-text nb-motion flex items-center gap-1 px-2 py-1 text-[11px]"
+                  onClick={() => void useAgent.getState().apply(vaultId, changeSet.id)}
+                >
+                  <Check size={12} aria-hidden />
+                  Apply
+                </button>
+                <button
+                  type="button"
+                  className="rounded-nb border-line text-muted hover:bg-hover nb-motion border px-2 py-1 text-[11px]"
+                  onClick={() => useAgent.getState().reject(changeSet.id)}
+                >
+                  Reject
+                </button>
+              </>
             ) : null}
             {status === 'applied' ? (
               <button
@@ -429,9 +455,103 @@ function ProposalCard({
               </button>
             ) : null}
             {status === 'undone' ? <span className="text-muted text-[10px]">Undone.</span> : null}
+            {status === 'rejected' ? (
+              <span className="text-muted text-[10px]">Rejected. Nothing was written.</span>
+            ) : null}
           </div>
         </div>
       ) : null}
     </div>
   );
+}
+
+function ChipRow(): React.JSX.Element {
+  const chips = useAgent((s) => s.chips);
+  const activePath = useTabs((s) => s.activePath);
+  const selected = useVault((s) => s.selected);
+  return (
+    <div className="border-line flex flex-wrap items-center gap-1 border-t px-2 py-1.5">
+      <span className="text-muted text-[10px]">Context</span>
+      <button
+        type="button"
+        className="border-line hover:bg-hover rounded-nb border px-1.5 py-0.5 text-[10px] nb-motion disabled:opacity-40"
+        disabled={!activePath}
+        onClick={() =>
+          activePath && useAgent.getState().addChip({ kind: 'file', path: activePath })
+        }
+      >
+        @file
+      </button>
+      <button
+        type="button"
+        className="border-line hover:bg-hover rounded-nb border px-1.5 py-0.5 text-[10px] nb-motion"
+        onClick={() =>
+          useAgent.getState().addChip({
+            kind: 'folder',
+            path: selected ? dirname(selected) : activePath ? dirname(activePath) : '',
+          })
+        }
+      >
+        @folder
+      </button>
+      <button
+        type="button"
+        className="border-line hover:bg-hover rounded-nb border px-1.5 py-0.5 text-[10px] nb-motion"
+        onClick={() => useAgent.getState().addChip({ kind: 'vault' })}
+      >
+        @vault
+      </button>
+      {chips.map((chip, index) => (
+        <span
+          key={`${chip.kind}-${'path' in chip ? chip.path : 'vault'}-${index}`}
+          className="bg-selected text-ink rounded-nb flex items-center gap-1 px-1.5 py-0.5 text-[10px]"
+        >
+          {chip.kind === 'vault' ? '@vault' : `@${chip.kind} ${chip.path || '/'}`}
+          <button
+            type="button"
+            className="text-muted"
+            aria-label="Remove context"
+            onClick={() => useAgent.getState().removeChip(index)}
+          >
+            ×
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function OpDiff({ op }: { op: ChangeOp }): React.JSX.Element | null {
+  switch (op.op) {
+    case 'create':
+      return (
+        <pre className="text-muted mt-1 max-h-32 overflow-auto font-mono whitespace-pre-wrap">
+          {op.content}
+        </pre>
+      );
+    case 'edit':
+      if (op.edit.mode === 'full') {
+        return <TextMergeView a="" b={op.edit.content} aLabel="Current" bLabel="Proposed" />;
+      }
+      return (
+        <div className="space-y-2">
+          {op.edit.hunks.map((hunk, index) => (
+            <TextMergeView
+              key={`${hunk.startLine}-${index}`}
+              a={hunk.before}
+              b={hunk.after}
+              aLabel={`Line ${hunk.startLine}`}
+              bLabel="Proposed"
+            />
+          ))}
+        </div>
+      );
+    case 'rename':
+    case 'mkdir':
+      return null;
+    default: {
+      const _never: never = op;
+      return _never;
+    }
+  }
 }

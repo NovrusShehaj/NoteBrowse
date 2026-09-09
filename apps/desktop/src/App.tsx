@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react';
 import { Onboarding } from '@/components/Onboarding';
 import { Toaster } from '@/components/Toaster';
 import { Workspace } from '@/components/Workspace';
-import { logToHost } from '@/ipc/commands';
-import { onVaultChanged } from '@/ipc/events';
+import { finishClose, logToHost } from '@/ipc/commands';
+import { onSettingsClose, onVaultChanged } from '@/ipc/events';
 import { describeError } from '@/ipc/error';
 import { dirname } from '@/lib/paths';
 import { toast } from '@/lib/toast';
-import { useSettings } from '@/stores/settings';
+import { flushSettings, useSettings } from '@/stores/settings';
 import { useTabs } from '@/stores/tabs';
 import { useVault } from '@/stores/vault';
 
@@ -31,6 +31,28 @@ export function App(): React.JSX.Element {
       useSettings.setState({ loaded: true });
     });
   }, [loadSettings]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void onSettingsClose(async () => {
+      try {
+        await flushSettings();
+        await finishClose();
+      } catch (error) {
+        toast.error(describeError(error));
+      }
+    })
+      .then((stop) => {
+        if (disposed) stop();
+        else unlisten = stop;
+      })
+      .catch((error: unknown) => toast.warning(describeError(error)));
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   // Watcher events: the vault tree and any open buffer both react to them.
   useEffect(() => {
@@ -57,6 +79,10 @@ export function App(): React.JSX.Element {
           case 'created':
             if (!change.isDir) void useVault.getState().refresh(dirname(change.path));
             break;
+          default: {
+            const _never: never = change;
+            return _never;
+          }
         }
       }
     })

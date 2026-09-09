@@ -45,7 +45,9 @@ impl TrustLevel {
     /// - `allow-pointer-lock`, `allow-presentation` — no legitimate use in a note.
     pub fn sandbox_attr(self) -> &'static str {
         match self {
-            TrustLevel::Static => "",
+            // Static CSP allows only our nonce-bearing shim, never author scripts.
+            // Without this token even the trusted theme/scroll bridge cannot run.
+            TrustLevel::Static => "allow-scripts",
             TrustLevel::Scripts | TrustLevel::ScriptsAndNetwork => {
                 "allow-scripts allow-forms allow-modals"
             }

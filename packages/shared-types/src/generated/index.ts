@@ -29,6 +29,7 @@ export * from './IndexStats';
 export * from './LineEnding';
 export * from './LinkKind';
 export * from './NetChunk';
+export * from './NetProbeResult';
 export * from './NetRequest';
 export * from './NewNoteKind';
 export * from './OpPreview';

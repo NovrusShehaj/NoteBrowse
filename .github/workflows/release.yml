@@ -132,7 +132,7 @@ jobs:
 
       # The standalone server, for people who want it without the app.
       - name: Upload the standalone MCP server
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: notebrowse-mcp-${{ matrix.target }}
           path: apps/desktop/src-tauri/binaries/notebrowse-mcp-${{ matrix.target }}*

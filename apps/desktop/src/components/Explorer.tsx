@@ -13,6 +13,10 @@ import {
 } from 'lucide-react';
 import type { DirEntryInfo } from '@notebrowse/shared-types';
 
+import { IconButton } from '@/components/ui/Button';
+import { ListRow, TreeRow } from '@/components/ui/ListRow';
+import { PanelHeader } from '@/components/ui/PanelHeader';
+import { Input } from '@/components/ui/Input';
 import { ContextMenu, type MenuItem } from '@/components/ContextMenu';
 import * as ipc from '@/ipc/commands';
 import { describeError } from '@/ipc/error';
@@ -294,42 +298,39 @@ export function Explorer(): React.JSX.Element {
 
   return (
     <>
-      <div className="border-line flex h-8 shrink-0 items-center justify-between border-b px-2">
-        <span className="text-subtle text-[11px] font-medium uppercase tracking-wide">
-          Explorer
-        </span>
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            aria-label="New note"
-            title="New note"
-            className="hover:bg-hover text-muted rounded p-1 nb-motion"
-            onClick={() => void newNote(selected ? dirOf(selected, dirs) : '', 'markdown')}
-          >
-            <FilePlus2 size={14} aria-hidden />
-          </button>
-          <button
-            type="button"
-            aria-label="New folder"
-            title="New folder"
-            className="hover:bg-hover text-muted rounded p-1 nb-motion"
-            onClick={() => void newFolder(selected ? dirOf(selected, dirs) : '')}
-          >
-            <FolderPlus size={14} aria-hidden />
-          </button>
-        </div>
-      </div>
+      <PanelHeader
+        actions={
+          <div className="flex items-center gap-0.5">
+            <IconButton
+              type="button"
+              aria-label="New note"
+              title="New note"
+              onClick={() => void newNote(selected ? dirOf(selected, dirs) : '', 'markdown')}
+            >
+              <FilePlus2 size={14} aria-hidden />
+            </IconButton>
+            <IconButton
+              type="button"
+              aria-label="New folder"
+              title="New folder"
+              onClick={() => void newFolder(selected ? dirOf(selected, dirs) : '')}
+            >
+              <FolderPlus size={14} aria-hidden />
+            </IconButton>
+          </div>
+        }
+      >
+        Explorer
+      </PanelHeader>
 
       {recents.length > 0 ? (
-        <nav aria-label="Recent notes" className="border-line shrink-0 border-b px-2 py-1">
-          <p className="text-subtle px-1 pb-1 text-[10px] font-medium uppercase tracking-wide">
-            Recent notes
-          </p>
+        <nav aria-label="Recent notes" className="shrink-0 py-1">
+          <PanelHeader>Recent notes</PanelHeader>
           {recents.map((path) => (
-            <button
+            <ListRow
               key={path}
               type="button"
-              className="hover:bg-hover rounded-nb flex w-full items-center gap-1.5 px-1 py-0.5 text-left text-[12px] nb-motion"
+              className="flex items-center gap-1.5"
               onClick={() => {
                 if (!vault) return;
                 void useTabs.getState().openFile(vault.id, path, { pinned: true });
@@ -337,7 +338,7 @@ export function Explorer(): React.JSX.Element {
             >
               <FileText size={12} className="text-subtle shrink-0" aria-hidden />
               <span className="truncate">{basename(path)}</span>
-            </button>
+            </ListRow>
           ))}
         </nav>
       ) : null}
@@ -361,10 +362,10 @@ export function Explorer(): React.JSX.Element {
           e.preventDefault();
           setMenu({ x: e.clientX, y: e.clientY, items: contextItems(null) });
         }}
-        className="flex-1 overflow-auto py-1 outline-none"
+        className="flex-1 overflow-auto py-1 nb-focus"
       >
         {rows.length === 0 ? (
-          <p className="text-subtle px-3 py-2 text-[12px]">
+          <p className="text-subtle px-3 py-2 text-ui">
             This vault has no notes yet. Create one with the button above.
           </p>
         ) : null}
@@ -372,7 +373,8 @@ export function Explorer(): React.JSX.Element {
           const isOpen = expanded.has(entry.path);
           const isSelected = selected === entry.path;
           return (
-            <div
+            <TreeRow
+              selected={isSelected}
               key={entry.path}
               role="treeitem"
               tabIndex={
@@ -409,9 +411,7 @@ export function Explorer(): React.JSX.Element {
               }}
               onDoubleClick={() => openEntry(entry, true)}
               style={{ paddingLeft: `${depth * 12 + 8}px` }}
-              className={`flex h-[26px] cursor-default items-center gap-1.5 pr-2 text-[12.5px] nb-motion ${
-                isSelected ? 'bg-selected' : 'hover:bg-hover'
-              } ${entry.ignored ? 'opacity-50' : ''}`}
+              className={`flex h-[26px] cursor-default items-center gap-1.5 pr-2 ${entry.ignored ? 'text-muted' : ''}`}
             >
               {entry.kind === 'directory' ? (
                 isOpen ? (
@@ -424,11 +424,11 @@ export function Explorer(): React.JSX.Element {
               )}
               {iconFor(entry, isOpen)}
               {renaming === entry.path ? (
-                <input
+                <Input
                   ref={(el) => el?.focus()}
                   defaultValue={entry.name}
                   aria-label={`Rename ${entry.name}`}
-                  className="border-accent bg-raised min-w-0 flex-1 rounded border px-1 text-[12.5px] outline-none"
+                  className="h-6 flex-1 px-1 py-0"
                   onClick={(e) => e.stopPropagation()}
                   onBlur={(e) => void rename(entry.path, e.target.value)}
                   onKeyDown={(e) => {
@@ -440,13 +440,17 @@ export function Explorer(): React.JSX.Element {
               ) : (
                 <span className="truncate">{entry.name}</span>
               )}
-            </div>
+            </TreeRow>
           );
         })}
       </div>
 
-      <label className="border-line text-subtle flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-[11px]">
-        <input
+      <label
+        htmlFor="show-ignored"
+        className="border-line text-subtle flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-micro"
+      >
+        <Input
+          id="show-ignored"
           type="checkbox"
           checked={showIgnored}
           onChange={(e) => void useVault.getState().setShowIgnored(e.target.checked)}

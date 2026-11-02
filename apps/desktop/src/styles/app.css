@@ -6,8 +6,8 @@
 
 @theme {
   --font-sans:
-    Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    'Noto Sans', sans-serif;
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
   --font-mono:
     ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
@@ -27,6 +27,29 @@
   --color-accent-hover: var(--nb-accent-hover);
   --color-accent-soft: var(--nb-accent-soft);
   --color-accent-text: var(--nb-accent-text);
+  --color-accent-on: var(--nb-accent-on);
+  --color-overlay: var(--nb-overlay);
+  --color-focus: var(--nb-focus);
+  --shadow-nb-sm: var(--nb-shadow-sm);
+  --shadow-nb-md: var(--nb-shadow-md);
+  --shadow-nb-lg: var(--nb-shadow-lg);
+  --z-overlay: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+  --text-micro: 11px;
+  --text-micro--line-height: 1.4;
+  --text-ui: 12.5px;
+  --text-ui--line-height: 1.45;
+  --text-title: 14px;
+  --text-title--line-height: 1.4;
+  --text-title--font-weight: 500;
+  --text-display: 20px;
+  --text-display--line-height: 1.2;
+  --text-display--font-weight: 600;
+  --icon-sm: 12px;
+  --icon-md: 14px;
+  --icon-lg: 16px;
+  --radius-focus: 6px;
   --color-danger: var(--nb-danger);
   --color-danger-soft: var(--nb-danger-soft);
   --color-warning: var(--nb-warning);
@@ -68,7 +91,7 @@
   :focus-visible {
     outline: 2px solid var(--nb-focus);
     outline-offset: 1px;
-    border-radius: 3px;
+    border-radius: var(--radius-focus);
   }
 
   /* Never show a focus ring for pointer interaction, always for keyboard. */
@@ -106,7 +129,18 @@
     user-select: text;
   }
 
+  .nb-focus:focus-visible {
+    outline: 2px solid var(--nb-focus);
+    outline-offset: -2px;
+  }
+
+  .nb-selected {
+    border-inline-start: 2px solid var(--nb-accent);
+    background-color: var(--nb-surface-selected);
+  }
+
   .nb-motion {
+    transition-property: color, background-color, border-color, opacity, transform, box-shadow;
     transition-duration: 150ms;
     transition-timing-function: cubic-bezier(0.2, 0, 0.2, 1);
   }
@@ -126,4 +160,14 @@
       animation-iteration-count: 1 !important;
     }
   }
+}
+
+@utility z-overlay {
+  z-index: var(--z-overlay);
+}
+@utility z-dialog {
+  z-index: var(--z-dialog);
+}
+@utility z-toast {
+  z-index: var(--z-toast);
 }

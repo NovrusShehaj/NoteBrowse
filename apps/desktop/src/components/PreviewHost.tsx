@@ -229,7 +229,7 @@ export function PreviewHost({
   if (error) {
     return (
       <div className="flex h-full items-center justify-center p-6" role="alert">
-        <p className="text-danger text-[13px]">{error}</p>
+        <p className="text-danger text-ui">{error}</p>
       </div>
     );
   }
@@ -237,7 +237,7 @@ export function PreviewHost({
   if (stopped) {
     return (
       <div
-        className="text-subtle flex h-full items-center justify-center p-6 text-[13px]"
+        className="text-subtle flex h-full items-center justify-center p-6 text-ui"
         role="status"
         data-testid="preview-stopped"
       >
@@ -248,10 +248,7 @@ export function PreviewHost({
 
   if (!config || !src) {
     return (
-      <div
-        className="text-subtle flex h-full items-center justify-center text-[13px]"
-        role="status"
-      >
+      <div className="text-subtle flex h-full items-center justify-center text-ui" role="status">
         Preparing preview…
       </div>
     );
@@ -266,7 +263,7 @@ export function PreviewHost({
       sandbox={config.sandbox}
       allow={config.allow}
       referrerPolicy="no-referrer"
-      className="h-full w-full border-0 bg-canvas"
+      className="h-full w-full border-0 bg-bg"
       data-testid="preview-frame"
       data-nb-trust={config.trust}
     />

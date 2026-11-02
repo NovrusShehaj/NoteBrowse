@@ -6,7 +6,7 @@
  * that quietly never fires.
  */
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { VaultChangedEvent } from '@notebrowse/shared-types';
+import type { VaultChangedEvent, IndexProgress } from '@notebrowse/shared-types';
 
 export const VAULT_CHANGED = 'vault:changed';
 export const INDEX_PROGRESS = 'index:progress';
@@ -32,4 +32,13 @@ export async function onSettingsClose(handler: () => Promise<void>): Promise<Unl
     stopQuit();
     stopClose();
   };
+}
+
+/** The host adds the vault id to the generated index-progress payload. */
+export function onIndexProgress(
+  handler: (event: IndexProgress & { vaultId: string }) => void,
+): Promise<UnlistenFn> {
+  return listen<IndexProgress & { vaultId: string }>(INDEX_PROGRESS, (event) =>
+    handler(event.payload),
+  );
 }

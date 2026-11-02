@@ -3,6 +3,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { TrustLevel, TrustScope } from '@notebrowse/shared-types';
 
+import { Button } from '@/components/ui/Button';
 import * as ipc from '@/ipc/commands';
 import { describeError } from '@/ipc/error';
 import { dirname } from '@/lib/paths';
@@ -86,9 +87,10 @@ export function TrustShield({ vaultId, path, hasScripts, onChanged }: Props): Re
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button
+        <Button
+          variant="ghost"
           type="button"
-          className="hover:bg-hover text-muted flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] nb-motion"
+          className="text-micro"
           title={
             hasScripts
               ? 'This note contains scripts. Choose what it is allowed to do.'
@@ -100,36 +102,36 @@ export function TrustShield({ vaultId, path, hasScripts, onChanged }: Props): Re
           {hasScripts && effective === 'static' ? (
             <span className="bg-warning h-1.5 w-1.5 rounded-full" aria-label="contains scripts" />
           ) : null}
-        </button>
+        </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
-          className="border-line bg-raised z-50 w-72 rounded-nb border p-1 shadow-lg"
+          className="border-line bg-raised z-dialog w-72 rounded-nb border p-1 shadow-nb-lg"
         >
-          <DropdownMenu.Label className="text-subtle px-2 py-1 text-[11px]">
+          <DropdownMenu.Label className="text-subtle px-2 py-1 text-micro">
             Allow this note to
           </DropdownMenu.Label>
           {LEVELS.map((option) => (
             <DropdownMenu.Sub key={option.level}>
-              <DropdownMenu.SubTrigger className="hover:bg-hover data-[state=open]:bg-hover flex w-full flex-col items-start rounded px-2 py-1.5 text-left text-[12px] nb-motion">
+              <DropdownMenu.SubTrigger className="hover:bg-hover data-[state=open]:bg-hover flex w-full flex-col items-start rounded-nb px-2 py-1.5 text-left text-ui nb-motion">
                 <span className="font-medium">{option.label}</span>
-                <span className="text-subtle text-[11px]">{option.detail}</span>
+                <span className="text-subtle text-micro">{option.detail}</span>
               </DropdownMenu.SubTrigger>
               <DropdownMenu.Portal>
-                <DropdownMenu.SubContent className="border-line bg-raised z-50 w-52 rounded-nb border p-1 shadow-lg">
-                  <DropdownMenu.Label className="text-subtle px-2 py-1 text-[11px]">
+                <DropdownMenu.SubContent className="border-line bg-raised z-dialog w-52 rounded-nb border p-1 shadow-nb-lg">
+                  <DropdownMenu.Label className="text-subtle px-2 py-1 text-micro">
                     Apply to
                   </DropdownMenu.Label>
                   <DropdownMenu.Item
-                    className="hover:bg-hover rounded px-2 py-1 text-[12px]"
+                    className="hover:bg-hover rounded-nb px-2 py-1 text-ui"
                     onSelect={() => void grant(option.level, { scope: 'file', path })}
                   >
                     This note
                   </DropdownMenu.Item>
                   <DropdownMenu.Item
-                    className="hover:bg-hover rounded px-2 py-1 text-[12px]"
+                    className="hover:bg-hover rounded-nb px-2 py-1 text-ui"
                     onSelect={() =>
                       void grant(option.level, { scope: 'folder', path: dirname(path) })
                     }
@@ -137,7 +139,7 @@ export function TrustShield({ vaultId, path, hasScripts, onChanged }: Props): Re
                     This folder
                   </DropdownMenu.Item>
                   <DropdownMenu.Item
-                    className="hover:bg-hover rounded px-2 py-1 text-[12px]"
+                    className="hover:bg-hover rounded-nb px-2 py-1 text-ui"
                     onSelect={() => void grant(option.level, { scope: 'vault' })}
                   >
                     The whole vault
@@ -148,7 +150,7 @@ export function TrustShield({ vaultId, path, hasScripts, onChanged }: Props): Re
           ))}
           <DropdownMenu.Separator className="bg-line my-1 h-px" />
           <DropdownMenu.Item
-            className="hover:bg-hover text-danger rounded px-2 py-1.5 text-[12px]"
+            className="hover:bg-hover text-danger rounded-nb px-2 py-1.5 text-ui"
             onSelect={() => void revokeAll()}
           >
             Revoke everything in this vault

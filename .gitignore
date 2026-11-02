@@ -58,3 +58,6 @@ desktop.ini
 
 # The MCP sidecar, copied in by scripts/build-sidecar.sh at bundle time.
 apps/desktop/src-tauri/binaries/
+
+# Temporary local verification artifacts.
+tmp/

@@ -14,10 +14,13 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Tabs from '@radix-ui/react-tabs';
-import { AlertTriangle, Check, KeyRound, RotateCcw, Trash2, X } from 'lucide-react';
+import { TriangleAlert, Check, KeyRound, RotateCcw, Trash2, X } from 'lucide-react';
 import { adapterFor } from '@notebrowse/agent-core';
 import type { AuditEntry, Provider } from '@notebrowse/shared-types';
 
+import { Overlay, DialogPanel } from '@/components/ui/Overlay';
+import { Button } from '@/components/ui/Button';
+import { Input, Select } from '@/components/ui/Input';
 import * as ipc from '@/ipc/commands';
 import { describeError } from '@/ipc/error';
 import { bindingFromEvent, formatBinding, useCommands } from '@/lib/commands';
@@ -64,9 +67,9 @@ export function Settings({ open, onOpenChange }: Props): React.JSX.Element {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/25" />
-        <Dialog.Content
-          className="bg-raised border-line rounded-nb fixed top-1/2 left-1/2 z-50 flex max-h-[80vh] w-[min(46rem,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col border shadow-xl"
+        <Overlay />
+        <DialogPanel
+          className="fixed top-1/2 left-1/2 flex max-h-[80vh] w-[min(46rem,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col"
           aria-describedby={undefined}
         >
           <div className="border-line flex items-center border-b px-4 py-2.5">
@@ -75,7 +78,7 @@ export function Settings({ open, onOpenChange }: Props): React.JSX.Element {
               className="text-muted hover:bg-hover rounded-nb nb-motion p-1"
               aria-label="Close settings"
             >
-              <X size={15} aria-hidden />
+              <X size={14} aria-hidden />
             </Dialog.Close>
           </div>
           <Tabs.Root defaultValue="appearance" className="flex min-h-0 flex-1 flex-col">
@@ -95,7 +98,7 @@ export function Settings({ open, onOpenChange }: Props): React.JSX.Element {
                 <Tabs.Trigger
                   key={value}
                   value={value}
-                  className="text-ink data-[state=active]:border-accent nb-motion border-b-2 border-transparent px-2 py-1.5 text-xs opacity-70 data-[state=active]:opacity-100"
+                  className="text-ink data-[state=active]:border-accent nb-motion border-b-2 border-transparent px-2 py-1.5 text-ui text-muted data-[state=active]:text-ink"
                 >
                   {label}
                 </Tabs.Trigger>
@@ -119,7 +122,7 @@ export function Settings({ open, onOpenChange }: Props): React.JSX.Element {
               </Tabs.Content>
             </div>
           </Tabs.Root>
-        </Dialog.Content>
+        </DialogPanel>
       </Dialog.Portal>
     </Dialog.Root>
   );
@@ -151,7 +154,7 @@ function Field({
           {label}
         </label>
         {hint ? (
-          <span id={hintId} className="text-muted text-[11px]">
+          <span id={hintId} className="text-muted text-micro">
             {hint}
           </span>
         ) : null}
@@ -169,9 +172,8 @@ function Appearance(): React.JSX.Element {
     <>
       <Field label="Theme">
         {(id) => (
-          <select
+          <Select
             id={id}
-            className="border-line bg-sunken text-ink rounded-nb border px-2 py-1 text-xs"
             value={settings.theme}
             onChange={(e) => void update({ theme: e.target.value })}
           >
@@ -180,17 +182,17 @@ function Appearance(): React.JSX.Element {
                 {t.label}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </Field>
       <Field label="Editor font size" hint="pixels; editor and preview only">
         {(id) => (
-          <input
+          <Input
             id={id}
             type="number"
             min={9}
             max={32}
-            className="border-line bg-sunken text-ink rounded-nb w-20 border px-2 py-1 text-xs"
+            className="w-20"
             value={settings.editorFontSize}
             onChange={(e) => void update({ editorFontSize: Number(e.target.value) || 14 })}
           />
@@ -198,9 +200,8 @@ function Appearance(): React.JSX.Element {
       </Field>
       <Field label="Editor font preset">
         {(id) => (
-          <select
+          <Select
             id={id}
-            className="border-line bg-sunken text-ink rounded-nb border px-2 py-1 text-xs"
             value={
               [
                 '',
@@ -223,15 +224,15 @@ function Appearance(): React.JSX.Element {
             </option>
             <option value="ui-sans-serif, system-ui, sans-serif">System UI / proportional</option>
             <option value="custom">Custom installed font</option>
-          </select>
+          </Select>
         )}
       </Field>
       <Field label="Editor font family" hint="custom installed font; blank uses Platform Mono">
         {(id) => (
-          <input
+          <Input
             id={id}
             type="text"
-            className="border-line bg-sunken text-ink rounded-nb w-full border px-2 py-1 text-xs"
+            className="w-full"
             value={fontDraft ?? settings.editorFontFamily}
             placeholder="ui-monospace, SFMono-Regular, monospace"
             maxLength={80}
@@ -245,20 +246,18 @@ function Appearance(): React.JSX.Element {
       </Field>
       <Field label="Reduced motion">
         {(id) => (
-          <select
+          <Select
             id={id}
-            className="border-line bg-sunken text-ink rounded-nb border px-2 py-1 text-xs"
             value={settings.reduceMotion}
             onChange={(e) => void update({ reduceMotion: e.target.value })}
           >
             <option value="system">System</option>
             <option value="reduce">Reduce</option>
-          </select>
+          </Select>
         )}
       </Field>
-      <button
+      <Button
         type="button"
-        className="border-line rounded-nb border px-2 py-1 text-xs"
         onClick={() =>
           void update({
             theme: 'system',
@@ -269,7 +268,7 @@ function Appearance(): React.JSX.Element {
         }
       >
         Reset appearance to defaults
-      </button>
+      </Button>
     </>
   );
 }
@@ -281,28 +280,30 @@ function Editor(): React.JSX.Element {
     <>
       <Field label="Autosave" hint="idle delay in milliseconds; 0 turns autosave off">
         {(id) => (
-          <input
+          <Input
             id={id}
             type="number"
             min={0}
             max={60000}
             step={250}
-            className="border-line bg-sunken text-ink rounded-nb w-24 border px-2 py-1 text-xs"
+            className="w-24"
             value={settings.autosaveMs}
             onChange={(e) => void update({ autosaveMs: Math.max(0, Number(e.target.value) || 0) })}
           />
         )}
       </Field>
-      <label className="mb-3 flex items-center gap-2 text-xs">
-        <input
+      <label htmlFor="word-wrap" className="mb-3 flex items-center gap-2 text-xs">
+        <Input
+          id="word-wrap"
           type="checkbox"
           checked={settings.wordWrap}
           onChange={(e) => void update({ wordWrap: e.target.checked })}
         />
         <span className="text-ink">Wrap long lines</span>
       </label>
-      <label className="mb-3 flex items-center gap-2 text-xs">
-        <input
+      <label htmlFor="line-numbers" className="mb-3 flex items-center gap-2 text-xs">
+        <Input
+          id="line-numbers"
           type="checkbox"
           checked={settings.showLineNumbers}
           onChange={(e) => void update({ showLineNumbers: e.target.checked })}
@@ -315,9 +316,8 @@ function Editor(): React.JSX.Element {
             {(['md', 'html'] as const).map((ext) => (
               <label key={ext} className="flex items-center gap-1.5 text-xs">
                 <span className="text-ink">.{ext}</span>
-                <select
+                <Select
                   aria-label={`Default view for .${ext} notes`}
-                  className="border-line bg-sunken text-ink rounded-nb border px-1.5 py-1 text-xs"
                   value={settings.defaultView[ext] ?? 'source'}
                   onChange={(e) =>
                     void update({ defaultView: { ...settings.defaultView, [ext]: e.target.value } })
@@ -326,7 +326,7 @@ function Editor(): React.JSX.Element {
                   <option value="source">Source</option>
                   <option value="preview">Preview</option>
                   <option value="split">Split</option>
-                </select>
+                </Select>
               </label>
             ))}
           </div>
@@ -387,8 +387,8 @@ function Keys(): React.JSX.Element {
   return (
     <>
       {conflicts.length > 0 ? (
-        <p className="text-warning border-warning bg-warning-soft rounded-nb mb-3 flex items-start gap-1.5 border px-2 py-1 text-[11px]">
-          <AlertTriangle size={12} aria-hidden className="mt-0.5 shrink-0" />
+        <p className="text-warning border-warning bg-warning-soft rounded-nb mb-3 flex items-start gap-1.5 border px-2 py-1 text-micro">
+          <TriangleAlert size={12} aria-hidden className="mt-0.5 shrink-0" />
           <span>
             {conflicts.length} shortcut{conflicts.length === 1 ? '' : 's'} bound to more than one
             command. The first match wins, which is probably not what you meant.
@@ -398,7 +398,7 @@ function Keys(): React.JSX.Element {
       <table className="w-full text-xs">
         <caption className="sr-only">Keyboard shortcuts, editable</caption>
         <thead>
-          <tr className="text-muted text-left text-[11px]">
+          <tr className="text-muted text-left text-micro">
             <th scope="col" className="pb-1 font-medium">
               Command
             </th>
@@ -416,12 +416,12 @@ function Keys(): React.JSX.Element {
               <tr key={command.id} className="border-line border-t">
                 <td className="py-1.5 pr-2">
                   <span className="text-ink">{command.title}</span>
-                  <span className="text-muted ml-1.5 text-[10px]">{command.category}</span>
+                  <span className="text-muted ml-1.5 text-micro">{command.category}</span>
                 </td>
                 <td className="py-1.5 pr-2">
-                  <button
+                  <Button
                     type="button"
-                    className={`rounded-nb border px-2 py-0.5 font-mono text-[11px] nb-motion ${
+                    className={`rounded-nb border px-2 py-0.5 font-mono text-micro nb-motion ${
                       isCapturing
                         ? 'border-accent text-accent'
                         : conflicting.has(command.id)
@@ -437,13 +437,12 @@ function Keys(): React.JSX.Element {
                     }
                   >
                     {isCapturing ? 'Press a key…' : binding ? formatBinding(binding) : 'Unbound'}
-                  </button>
+                  </Button>
                 </td>
                 <td className="py-1.5 text-right">
                   {overrides[command.id] ? (
-                    <button
+                    <Button
                       type="button"
-                      className="text-muted hover:bg-hover rounded-nb nb-motion p-1"
                       aria-label={`Reset the shortcut for ${command.title}`}
                       title="Reset to the default"
                       onClick={() => {
@@ -453,7 +452,7 @@ function Keys(): React.JSX.Element {
                       }}
                     >
                       <RotateCcw size={12} aria-hidden />
-                    </button>
+                    </Button>
                   ) : null}
                 </td>
               </tr>
@@ -612,7 +611,7 @@ function Ai(): React.JSX.Element {
 
   return (
     <>
-      <p className="text-muted mb-4 text-[11px] leading-relaxed">
+      <p className="text-muted mb-4 text-micro leading-relaxed">
         Keys are stored in your operating system's keychain and are read only by NoteBrowse's own
         process, when a request is sent. NoteBrowse cannot show you a key you have saved — there is
         no command that returns one. Anthropic, OpenAI, Cursor, Gemini, OpenRouter, and xAI ship
@@ -621,31 +620,31 @@ function Ai(): React.JSX.Element {
       {providers.map((provider) => (
         <div key={provider.id} className="border-line rounded-nb mb-3 border p-3">
           <div className="mb-2 flex items-center gap-2">
-            <KeyRound size={13} aria-hidden className="text-muted" />
+            <KeyRound size={14} aria-hidden className="text-muted" />
             <span className="text-ink flex-1 text-xs font-medium">{provider.label}</span>
             {provider.hasKey ? (
-              <span className="text-success flex items-center gap-1 text-[11px]">
+              <span className="text-success flex items-center gap-1 text-micro">
                 <Check size={12} aria-hidden />
                 Configured{provider.keyHint ? ` · ••••${provider.keyHint}` : ''}
               </span>
             ) : (
-              <span className="text-muted text-[11px]">No key</span>
+              <span className="text-muted text-micro">No key</span>
             )}
           </div>
           {provider.id === 'cursor' ? (
-            <p className="text-muted mb-2 text-[11px] leading-relaxed">
+            <p className="text-muted mb-2 text-micro leading-relaxed">
               Cursor's public API is Cloud Agents, not chat completions. The key is stored the same
               way; the built-in assistant may not be able to talk to it yet.
             </p>
           ) : null}
-          <dl className="text-muted mb-2 grid grid-cols-[auto_1fr] gap-x-2 text-[11px]">
+          <dl className="text-muted mb-2 grid grid-cols-[auto_1fr] gap-x-2 text-micro">
             <dt>Endpoint</dt>
             <dd className="truncate font-mono">{provider.baseUrl}</dd>
             <dt>Model</dt>
             <dd>
-              <input
+              <Input
                 aria-label={`Model for ${provider.label}`}
-                className="border-line bg-sunken text-ink rounded-nb w-full border px-1.5 py-0.5 font-mono text-[11px]"
+                className="w-full font-mono"
                 value={models[provider.id] ?? provider.model}
                 onChange={(e) => setModels((m) => ({ ...m, [provider.id]: e.target.value }))}
                 onBlur={() => {
@@ -659,56 +658,54 @@ function Ai(): React.JSX.Element {
             <label className="sr-only" htmlFor={`key-${provider.id}`}>
               API key for {provider.label}
             </label>
-            <input
+            <Input
               id={`key-${provider.id}`}
               type="password"
               autoComplete="off"
               spellCheck={false}
-              className="border-line bg-sunken text-ink rounded-nb flex-1 border px-2 py-1 font-mono text-xs"
+              className="flex-1 font-mono"
               placeholder={provider.hasKey ? 'Enter a new key to replace it' : 'Paste an API key'}
               value={entry[provider.id] ?? ''}
               onChange={(e) => setEntry((s) => ({ ...s, [provider.id]: e.target.value }))}
             />
-            <button
+            <Button
+              variant="primary"
               type="button"
-              className="rounded-nb bg-accent text-accent-text nb-motion px-2 py-1 text-[11px] disabled:opacity-50"
               disabled={
                 busy === provider.id || testing[provider.id] || !(entry[provider.id] ?? '').trim()
               }
               onClick={() => void save(provider)}
             >
               Save
-            </button>
+            </Button>
             {provider.hasKey ? (
-              <button
+              <Button
                 type="button"
-                className="border-line text-muted hover:bg-hover rounded-nb nb-motion border px-2 py-1"
                 aria-label={`Remove the ${provider.label} key`}
                 title="Remove the key"
                 disabled={busy === provider.id || testing[provider.id]}
                 onClick={() => void remove(provider)}
               >
                 <Trash2 size={12} aria-hidden />
-              </button>
+              </Button>
             ) : null}
             {!BUILTIN_PROVIDER_IDS.has(provider.id) ? (
-              <button
+              <Button
                 type="button"
-                className="border-line text-muted hover:bg-hover rounded-nb nb-motion border px-2 py-1 text-[11px]"
                 disabled={busy === provider.id || testing[provider.id]}
                 onClick={() => void removeCustom(provider)}
               >
                 Remove provider
-              </button>
+              </Button>
             ) : null}
           </div>
-          <p className="text-muted mt-2 text-[11px]">
+          <p className="text-muted mt-2 text-micro">
             Testing sends a minimal request and may be billable. A newly entered key is
             saved/replaced first.
           </p>
-          <button
+          <Button
             type="button"
-            className="border-line rounded-nb mt-2 border px-2 py-1 text-xs disabled:opacity-50"
+            className="mt-2"
             aria-label={`Test connection to ${provider.label}`}
             disabled={
               Boolean(testing[provider.id]) ||
@@ -718,7 +715,7 @@ function Ai(): React.JSX.Element {
             onClick={() => void testConnection(provider)}
           >
             {testing[provider.id] ? 'Testing…' : 'Test connection'}
-          </button>
+          </Button>
           <p role="status" aria-live="polite" className="text-ink mt-1 text-xs">
             {probeStatus[provider.id] ?? ''}
           </p>
@@ -727,7 +724,7 @@ function Ai(): React.JSX.Element {
 
       <div className="border-line rounded-nb mt-4 border p-3">
         <h3 className="text-ink mb-2 text-xs font-medium">Add an OpenAI-compatible provider</h3>
-        <p className="text-muted mb-3 text-[11px] leading-relaxed">
+        <p className="text-muted mb-3 text-micro leading-relaxed">
           The base URL is pinned when you save it. Requests can only go to that host. Use{' '}
           <code>https</code>. Plain <code>http</code> to localhost is allowed only in a development
           build with <code>NB_ALLOW_INSECURE_PROVIDER_HOSTS</code> set.
@@ -735,9 +732,9 @@ function Ai(): React.JSX.Element {
         <div className="grid grid-cols-2 gap-2">
           <Field label="Id">
             {(id) => (
-              <input
+              <Input
                 id={id}
-                className="border-line bg-sunken text-ink rounded-nb w-full border px-2 py-1 font-mono text-xs"
+                className="w-full font-mono"
                 value={custom.id}
                 placeholder="ollama"
                 onChange={(e) => setCustom((c) => ({ ...c, id: e.target.value }))}
@@ -746,9 +743,9 @@ function Ai(): React.JSX.Element {
           </Field>
           <Field label="Label">
             {(id) => (
-              <input
+              <Input
                 id={id}
-                className="border-line bg-sunken text-ink rounded-nb w-full border px-2 py-1 text-xs"
+                className="w-full"
                 value={custom.label}
                 placeholder="Ollama"
                 onChange={(e) => setCustom((c) => ({ ...c, label: e.target.value }))}
@@ -757,9 +754,9 @@ function Ai(): React.JSX.Element {
           </Field>
           <Field label="Base URL">
             {(id) => (
-              <input
+              <Input
                 id={id}
-                className="border-line bg-sunken text-ink rounded-nb w-full border px-2 py-1 font-mono text-xs"
+                className="w-full font-mono"
                 value={custom.baseUrl}
                 placeholder="https://example.com/v1"
                 onChange={(e) => setCustom((c) => ({ ...c, baseUrl: e.target.value }))}
@@ -768,9 +765,9 @@ function Ai(): React.JSX.Element {
           </Field>
           <Field label="Model">
             {(id) => (
-              <input
+              <Input
                 id={id}
-                className="border-line bg-sunken text-ink rounded-nb w-full border px-2 py-1 font-mono text-xs"
+                className="w-full font-mono"
                 value={custom.model}
                 placeholder="llama3.2"
                 onChange={(e) => setCustom((c) => ({ ...c, model: e.target.value }))}
@@ -778,9 +775,9 @@ function Ai(): React.JSX.Element {
             )}
           </Field>
         </div>
-        <button
+        <Button
+          variant="primary"
           type="button"
-          className="rounded-nb bg-accent text-accent-text nb-motion px-2 py-1 text-[11px] disabled:opacity-50"
           disabled={
             busy === 'custom' ||
             !custom.label.trim() ||
@@ -790,7 +787,7 @@ function Ai(): React.JSX.Element {
           onClick={() => void addCustom()}
         >
           Add provider
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -815,7 +812,7 @@ function Privacy(): React.JSX.Element {
 
   return (
     <>
-      <p className="text-muted mb-3 text-[11px] leading-relaxed">
+      <p className="text-muted mb-3 text-micro leading-relaxed">
         Every tool call the assistant makes, and every change it applies, is written here. So is
         every refusal. Nothing in this log grants anything — it is a record, kept outside your vault
         so nothing in a vault can edit it.
@@ -830,7 +827,7 @@ function Privacy(): React.JSX.Element {
             .map((entry, index) => (
               <li
                 key={`${entry.atMs}-${index}`}
-                className="border-line flex gap-2 border-b pb-1 text-[11px] last:border-b-0"
+                className="border-line flex gap-2 border-b pb-1 text-micro last:border-b-0"
               >
                 <time
                   className="text-muted shrink-0 font-mono"

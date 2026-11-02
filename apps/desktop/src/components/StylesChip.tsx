@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import * as Popover from '@radix-ui/react-popover';
 import { Loader2, Palette, TriangleAlert } from 'lucide-react';
 import type { StyleRequest, StyleDiagnostic } from '@notebrowse/shared-types';
@@ -37,9 +38,10 @@ export function StylesChip({
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <button
+        <Button
+          variant="ghost"
           type="button"
-          className="hover:bg-hover text-muted flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] nb-motion"
+          className="text-micro"
           title="Folder styles applied to this note"
         >
           {compiling ? (
@@ -50,21 +52,21 @@ export function StylesChip({
             <Palette size={12} aria-hidden />
           )}
           {label}
-        </button>
+        </Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           align="end"
           sideOffset={4}
-          className="border-line bg-raised z-50 w-80 rounded-nb border p-3 shadow-lg"
+          className="border-line bg-raised z-dialog w-80 rounded-nb border p-3 shadow-nb-lg"
         >
-          <h3 className="mb-2 text-[12px] font-medium">Folder styles</h3>
+          <h3 className="mb-2 text-ui font-medium">Folder styles</h3>
           {request.optedOut ? (
-            <p className="text-muted text-[11px]">
+            <p className="text-muted text-micro">
               This note opted out with <code>notebrowse-styles: off</code>.
             </p>
           ) : files.length === 0 ? (
-            <p className="text-muted text-[11px]">
+            <p className="text-muted text-micro">
               Add a <code>_note.css</code> next to this note to style it and everything in the
               folders below.
             </p>
@@ -72,31 +74,32 @@ export function StylesChip({
             <ol className="mb-2 flex flex-col gap-0.5">
               {files.map((file) => (
                 <li key={file}>
-                  <button
+                  <Button
+                    variant="ghost"
                     type="button"
-                    className="hover:bg-hover w-full truncate rounded px-1 py-0.5 text-left font-mono text-[11px] nb-motion"
+                    className="hover:bg-hover w-full truncate rounded-nb px-1 py-0.5 text-left font-mono text-micro nb-motion"
                     onClick={() => onOpenFile(file)}
                   >
                     {file}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ol>
           )}
           {request.tailwindEntry ? (
-            <p className="text-subtle text-[11px]">
+            <p className="text-subtle text-micro">
               Tailwind utilities are generated from the {request.candidates.length} class
               {request.candidates.length === 1 ? '' : 'es'} this note uses.
             </p>
           ) : null}
-          {error ? <p className="text-danger mt-2 text-[11px]">{error}</p> : null}
+          {error ? <p className="text-danger mt-2 text-micro">{error}</p> : null}
           {diagnostics.length > 0 ? (
             <ul className="mt-2 flex flex-col gap-1">
               {diagnostics.map((d, i) => (
                 <li
                   key={`${d.file}:${d.line ?? i}`}
                   className={
-                    d.severity === 'error' ? 'text-danger text-[11px]' : 'text-warning text-[11px]'
+                    d.severity === 'error' ? 'text-danger text-micro' : 'text-warning text-micro'
                   }
                 >
                   <span className="font-mono">{d.file}</span>

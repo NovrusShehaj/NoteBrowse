@@ -15,3 +15,7 @@ PLAN.md
 # --example preview_fixtures`). CI regenerates these and diffs, so reformatting
 # them here would make the check fail against the generator.
 apps/desktop/e2e/security/fixtures
+
+# Local execution briefs and temporary visual artifacts.
+.agents/
+tmp/

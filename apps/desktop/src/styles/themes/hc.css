@@ -19,6 +19,8 @@
   --nb-text-subtle: #cccccc;
   --nb-text-inverted: #000000;
 
+  --nb-accent-on: #000000;
+  --nb-overlay: rgb(0 0 0 / 0.7);
   --nb-accent: #7cc4ff;
   --nb-accent-hover: #a8d8ff;
   --nb-accent-soft: #002a4d;

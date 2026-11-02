@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 
+import { Banner } from '@/components/ui/Banner';
+import { Button } from '@/components/ui/Button';
 import { TextMergeView } from '@/components/TextMergeView';
 import { useTabs } from '@/stores/tabs';
 import { useVault } from '@/stores/vault';
@@ -20,34 +22,21 @@ export function ConflictBanner({ path }: { path: string }): React.JSX.Element | 
 
   return (
     <div className="border-line bg-warning-soft text-ink border-b">
-      <div role="alert" className="flex items-center gap-3 px-3 py-2 text-[12px]">
-        <AlertTriangle size={14} aria-hidden className="shrink-0" />
+      <Banner role="alert" className="flex-wrap">
+        <TriangleAlert size={14} aria-hidden className="shrink-0" />
         <span className="flex-1">
           This file changed outside NoteBrowse while you were editing it.
         </span>
-        <button
-          type="button"
-          className="border-line hover:bg-hover rounded-nb border px-2 py-1 text-[12px] nb-motion"
-          onClick={() => void useTabs.getState().keepMine(vault.id, path)}
-        >
+        <Button type="button" onClick={() => void useTabs.getState().keepMine(vault.id, path)}>
           Keep mine
-        </button>
-        <button
-          type="button"
-          className="border-line hover:bg-hover rounded-nb border px-2 py-1 text-[12px] nb-motion"
-          onClick={() => void useTabs.getState().reload(vault.id, path)}
-        >
+        </Button>
+        <Button type="button" onClick={() => void useTabs.getState().reload(vault.id, path)}>
           Load theirs
-        </button>
-        <button
-          type="button"
-          aria-pressed={compare}
-          className="border-line hover:bg-hover rounded-nb border px-2 py-1 text-[12px] nb-motion"
-          onClick={() => setCompare((open) => !open)}
-        >
+        </Button>
+        <Button type="button" aria-pressed={compare} onClick={() => setCompare((open) => !open)}>
           Compare
-        </button>
-      </div>
+        </Button>
+      </Banner>
       {compare ? (
         <TextMergeView a={conflict.theirs} b={buffer.content} aLabel="Theirs" bLabel="Mine" />
       ) : null}

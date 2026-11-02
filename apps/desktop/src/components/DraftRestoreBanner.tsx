@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Draft } from '@notebrowse/shared-types';
 
+import { Banner } from '@/components/ui/Banner';
+import { Button } from '@/components/ui/Button';
 import * as ipc from '@/ipc/commands';
 import { describeError } from '@/ipc/error';
 import { toast } from '@/lib/toast';
@@ -24,11 +26,7 @@ export function DraftRestoreBanner({
   if (drafts.length === 0) return null;
 
   return (
-    <div
-      role="region"
-      aria-label="Unsaved drafts"
-      className="border-line bg-warning-soft text-ink border-b px-3 py-2 text-[12px]"
-    >
+    <Banner role="region" aria-label="Unsaved drafts" className="block">
       <p className="mb-1.5">
         NoteBrowse found unsaved text from the last session. Recover keeps it in the editor; Discard
         throws it away.
@@ -38,7 +36,7 @@ export function DraftRestoreBanner({
           <DraftRow key={draft.path} vaultId={vaultId} draft={draft} onResolved={onResolved} />
         ))}
       </ul>
-    </div>
+    </Banner>
   );
 }
 
@@ -80,22 +78,12 @@ function DraftRow({
   return (
     <li className="flex items-center gap-2">
       <span className="min-w-0 flex-1 truncate font-mono">{draft.path}</span>
-      <button
-        type="button"
-        className="border-line hover:bg-hover rounded-nb border px-2 py-0.5 text-[12px] nb-motion disabled:opacity-50"
-        disabled={busy}
-        onClick={() => void recover()}
-      >
+      <Button type="button" disabled={busy} onClick={() => void recover()}>
         Recover
-      </button>
-      <button
-        type="button"
-        className="border-line hover:bg-hover rounded-nb border px-2 py-0.5 text-[12px] nb-motion disabled:opacity-50"
-        disabled={busy}
-        onClick={() => void discard()}
-      >
+      </Button>
+      <Button type="button" disabled={busy} onClick={() => void discard()}>
         Discard
-      </button>
+      </Button>
     </li>
   );
 }

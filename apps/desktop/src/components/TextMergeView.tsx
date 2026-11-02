@@ -55,7 +55,7 @@ export function TextMergeView({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="text-muted flex justify-between px-2 py-1 text-[10px] uppercase tracking-wide">
+      <div className="text-muted flex justify-between px-2 py-1 text-micro uppercase tracking-wide">
         <span>{aLabel}</span>
         <span>{bLabel}</span>
       </div>

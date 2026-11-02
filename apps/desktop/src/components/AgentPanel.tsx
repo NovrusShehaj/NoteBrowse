@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
+  TriangleAlert,
   Ban,
   Check,
   ChevronDown,
@@ -25,6 +25,8 @@ import {
 import type { ChangeOp, PermissionMode } from '@notebrowse/shared-types';
 import type { TranscriptItem } from '@notebrowse/agent-core';
 
+import { Button } from '@/components/ui/Button';
+import { Select, Textarea } from '@/components/ui/Input';
 import { TextMergeView } from '@/components/TextMergeView';
 import { dirname } from '@/lib/paths';
 import { useAgent, type PanelProposal } from '@/stores/agent';
@@ -91,7 +93,7 @@ export function AgentPanel(): React.JSX.Element {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="border-line flex items-center gap-2 border-b px-3 py-2">
+      <header className="flex min-h-8 flex-wrap items-center gap-2 px-3 py-1">
         <Sparkles size={14} aria-hidden className="text-accent" />
         <h2 className="text-ink flex-1 text-xs font-semibold">Assistant</h2>
         <label className="sr-only" htmlFor="agent-provider">
@@ -99,13 +101,13 @@ export function AgentPanel(): React.JSX.Element {
         </label>
         {usage &&
         (typeof usage.inputTokens === 'number' || typeof usage.outputTokens === 'number') ? (
-          <span className="text-muted font-mono text-[10px]" title="Token usage this session">
+          <span className="text-muted font-mono text-micro" title="Token usage this session">
             {usage.inputTokens ?? '—'}↑ {usage.outputTokens ?? '—'}↓
           </span>
         ) : null}
-        <select
+        <Select
           id="agent-provider"
-          className="border-line bg-sunken text-muted rounded-nb border px-1 py-0.5 text-[11px]"
+          className="border-line bg-sunken text-muted rounded-nb border px-1 py-0.5 text-micro"
           value={providerId ?? ''}
           onChange={(e) => useAgent.getState().setProvider(e.target.value)}
         >
@@ -115,11 +117,25 @@ export function AgentPanel(): React.JSX.Element {
               {p.hasKey ? '' : ' (no key)'}
             </option>
           ))}
-        </select>
+        </Select>
       </header>
 
       <ModeBar mode={mode} onChange={(next) => useAgent.getState().setMode(next)} />
 
+      {/* Only completed responses enter this log; token streaming stays quiet. */}
+      <div
+        role="log"
+        aria-label="Assistant responses"
+        aria-live="polite"
+        aria-relevant="additions"
+        className="sr-only"
+      >
+        {transcript
+          .filter((item) => item.kind === 'assistant' && item.complete)
+          .map((item) => (
+            <p key={item.id}>{item.kind === 'assistant' ? item.text : ''}</p>
+          ))}
+      </div>
       <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
         {transcript.length === 0 ? (
           <p className="text-muted text-xs leading-relaxed">
@@ -134,7 +150,10 @@ export function AgentPanel(): React.JSX.Element {
           <ProposalCard key={proposal.changeSet.id} proposal={proposal} vaultId={vault.id} />
         ))}
         {error ? (
-          <p className="text-danger border-danger bg-danger-soft rounded-nb border px-2 py-1 text-xs">
+          <p
+            role="alert"
+            className="text-danger border-danger bg-danger-soft rounded-nb border px-2 py-1 text-xs"
+          >
             {error}
           </p>
         ) : null}
@@ -155,7 +174,7 @@ export function AgentPanel(): React.JSX.Element {
           <label className="sr-only" htmlFor="agent-input">
             Message the assistant
           </label>
-          <textarea
+          <Textarea
             id="agent-input"
             rows={2}
             value={draft}
@@ -165,7 +184,7 @@ export function AgentPanel(): React.JSX.Element {
                 ? 'Add an API key in Settings → AI'
                 : 'Ask about your notes…'
             }
-            className="border-line bg-raised text-ink rounded-nb min-h-[38px] flex-1 resize-y border px-2 py-1 text-xs"
+            className="min-h-[38px] flex-1 resize-y"
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -175,7 +194,7 @@ export function AgentPanel(): React.JSX.Element {
             }}
           />
           {running ? (
-            <button
+            <Button
               type="button"
               className="rounded-nb border-line text-muted hover:bg-hover nb-motion border p-2"
               aria-label="Stop"
@@ -183,17 +202,17 @@ export function AgentPanel(): React.JSX.Element {
               onClick={() => useAgent.getState().cancel()}
             >
               <Square size={14} aria-hidden />
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               type="submit"
-              className="rounded-nb bg-accent text-accent-text nb-motion p-2 disabled:opacity-50"
+              variant="primary"
               aria-label="Send"
               title="Send"
               disabled={draft.trim() === ''}
             >
               <Send size={14} aria-hidden />
-            </button>
+            </Button>
           )}
         </div>
       </form>
@@ -215,9 +234,9 @@ function ModeBar({
         Permission mode
       </label>
       <div className="flex items-center gap-2">
-        <select
+        <Select
           id="agent-mode"
-          className="border-line bg-raised text-ink rounded-nb border px-1 py-0.5 text-[11px]"
+          className="border-line bg-raised text-ink rounded-nb border px-1 py-0.5 text-micro"
           value={mode}
           onChange={(e) => onChange(e.target.value as PermissionMode)}
         >
@@ -226,8 +245,8 @@ function ModeBar({
               {m.label}
             </option>
           ))}
-        </select>
-        <p className="text-muted flex-1 truncate text-[11px]" title={current?.hint}>
+        </Select>
+        <p className="text-muted flex-1 truncate text-micro" title={current?.hint}>
           {current?.hint}
         </p>
       </div>
@@ -260,7 +279,7 @@ function TranscriptRow({ item }: { item: TranscriptItem }): React.JSX.Element | 
     case 'error':
       return (
         <p className="text-danger flex items-start gap-1.5 px-0.5 text-xs">
-          <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
+          <TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0" />
           <span>{item.message}</span>
         </p>
       );
@@ -285,15 +304,15 @@ function ToolCard({
   const failed = item.status === 'error';
   return (
     <div
-      className={`rounded-nb border px-2 py-1 text-[11px] ${
+      className={`rounded-nb px-2 py-1 text-micro ${
         denied
-          ? 'border-warning bg-warning-soft'
+          ? 'border border-warning bg-warning-soft'
           : failed
-            ? 'border-danger bg-danger-soft'
-            : 'border-line bg-sunken'
+            ? 'border border-danger bg-danger-soft'
+            : 'bg-sunken'
       }`}
     >
-      <button
+      <Button
         type="button"
         className="flex w-full items-center gap-1.5 text-left"
         aria-expanded={open}
@@ -304,15 +323,15 @@ function ToolCard({
         ) : denied ? (
           <Ban size={12} aria-hidden />
         ) : failed ? (
-          <AlertTriangle size={12} aria-hidden />
+          <TriangleAlert size={12} aria-hidden />
         ) : (
           <Wrench size={12} aria-hidden />
         )}
         <span className="text-ink flex-1 truncate">{item.title}</span>
         <ChevronDown size={12} aria-hidden className={`nb-motion ${open ? 'rotate-180' : ''}`} />
-      </button>
+      </Button>
       {open && item.result !== undefined ? (
-        <pre className="text-muted mt-1 max-h-40 overflow-auto text-[10px] whitespace-pre-wrap">
+        <pre className="text-muted mt-1 max-h-40 overflow-auto text-micro whitespace-pre-wrap">
           {item.result}
         </pre>
       ) : null}
@@ -339,14 +358,14 @@ function PermissionCard(): React.JSX.Element | null {
       className="border-accent bg-raised m-2 rounded-nb border p-2"
     >
       <h3 id="perm-title" className="text-ink flex items-center gap-1.5 text-xs font-semibold">
-        <CircleSlash size={13} aria-hidden className="text-accent" />
+        <CircleSlash size={14} aria-hidden className="text-accent" />
         {prompt.title}
       </h3>
-      <p id="perm-reason" className="text-muted mt-1 text-[11px]">
+      <p id="perm-reason" className="text-muted mt-1 text-micro">
         {prompt.reason}
       </p>
       {prompt.paths.length > 0 ? (
-        <ul className="text-muted mt-1 max-h-20 overflow-auto text-[10px]">
+        <ul className="text-muted mt-1 max-h-20 overflow-auto text-micro">
           {prompt.paths.map((path) => (
             <li key={path} className="truncate font-mono">
               {path}
@@ -355,17 +374,17 @@ function PermissionCard(): React.JSX.Element | null {
         </ul>
       ) : null}
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <button
+        <Button
           type="button"
-          className="rounded-nb bg-accent text-accent-text nb-motion px-2 py-1 text-[11px]"
+          variant="primary"
           onClick={() => useAgent.getState().answer({ kind: 'once' })}
         >
           Allow once
-        </button>
+        </Button>
         {prompt.suggestedFolder ? (
-          <button
+          <Button
             type="button"
-            className="rounded-nb border-line text-ink hover:bg-hover nb-motion border px-2 py-1 text-[11px]"
+            className="rounded-nb border-line text-ink hover:bg-hover nb-motion border px-2 py-1 text-micro"
             onClick={() =>
               useAgent.getState().answer({
                 kind: 'session_folder',
@@ -374,15 +393,15 @@ function PermissionCard(): React.JSX.Element | null {
             }
           >
             Allow {prompt.suggestedFolder} this session
-          </button>
+          </Button>
         ) : null}
-        <button
+        <Button
           type="button"
-          className="rounded-nb border-line text-muted hover:bg-hover nb-motion border px-2 py-1 text-[11px]"
+          className="rounded-nb border-line text-muted hover:bg-hover nb-motion border px-2 py-1 text-micro"
           onClick={() => useAgent.getState().answer({ kind: 'deny' })}
         >
           Don’t allow
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -399,21 +418,21 @@ function ProposalCard({
   const { changeSet, status } = proposal;
   return (
     <div className="border-accent bg-sunken rounded-nb border">
-      <button
+      <Button
         type="button"
         className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <FileDiff size={13} aria-hidden className="text-accent" />
+        <FileDiff size={14} aria-hidden className="text-accent" />
         <span className="text-ink flex-1 truncate text-xs">{changeSet.summary}</span>
-        <span className="text-muted text-[10px]">
+        <span className="text-muted text-micro">
           {proposal.ops} change{proposal.ops === 1 ? '' : 's'}
         </span>
-      </button>
+      </Button>
       {open ? (
         <div className="border-line border-t px-2 py-1.5">
-          <ul className="text-muted space-y-2 text-[10px]">
+          <ul className="text-muted space-y-2 text-micro">
             {changeSet.ops.map((op, index) => (
               <li key={`${op.op}-${index}`}>
                 <p className="truncate font-mono">
@@ -423,40 +442,40 @@ function ProposalCard({
               </li>
             ))}
           </ul>
-          {proposal.error ? <p className="text-danger mt-1 text-[10px]">{proposal.error}</p> : null}
+          {proposal.error ? <p className="text-danger mt-1 text-micro">{proposal.error}</p> : null}
           <div className="mt-2 flex gap-1.5">
             {status === 'proposed' || status === 'failed' ? (
               <>
-                <button
+                <Button
                   type="button"
-                  className="rounded-nb bg-accent text-accent-text nb-motion flex items-center gap-1 px-2 py-1 text-[11px]"
+                  variant="primary"
                   onClick={() => void useAgent.getState().apply(vaultId, changeSet.id)}
                 >
                   <Check size={12} aria-hidden />
                   Apply
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className="rounded-nb border-line text-muted hover:bg-hover nb-motion border px-2 py-1 text-[11px]"
+                  className="rounded-nb border-line text-muted hover:bg-hover nb-motion border px-2 py-1 text-micro"
                   onClick={() => useAgent.getState().reject(changeSet.id)}
                 >
                   Reject
-                </button>
+                </Button>
               </>
             ) : null}
             {status === 'applied' ? (
-              <button
+              <Button
                 type="button"
-                className="rounded-nb border-line text-ink hover:bg-hover nb-motion flex items-center gap-1 border px-2 py-1 text-[11px]"
+                className="rounded-nb border-line text-ink hover:bg-hover nb-motion flex items-center gap-1 border px-2 py-1 text-micro"
                 onClick={() => void useAgent.getState().undo(vaultId, changeSet.id)}
               >
                 <Undo2 size={12} aria-hidden />
                 Undo
-              </button>
+              </Button>
             ) : null}
-            {status === 'undone' ? <span className="text-muted text-[10px]">Undone.</span> : null}
+            {status === 'undone' ? <span className="text-muted text-micro">Undone.</span> : null}
             {status === 'rejected' ? (
-              <span className="text-muted text-[10px]">Rejected. Nothing was written.</span>
+              <span className="text-muted text-micro">Rejected. Nothing was written.</span>
             ) : null}
           </div>
         </div>
@@ -471,20 +490,20 @@ function ChipRow(): React.JSX.Element {
   const selected = useVault((s) => s.selected);
   return (
     <div className="border-line flex flex-wrap items-center gap-1 border-t px-2 py-1.5">
-      <span className="text-muted text-[10px]">Context</span>
-      <button
+      <span className="text-muted text-micro">Context</span>
+      <Button
         type="button"
-        className="border-line hover:bg-hover rounded-nb border px-1.5 py-0.5 text-[10px] nb-motion disabled:opacity-40"
+        className="border-line hover:bg-hover rounded-nb border px-1.5 py-0.5 text-micro nb-motion disabled:opacity-40"
         disabled={!activePath}
         onClick={() =>
           activePath && useAgent.getState().addChip({ kind: 'file', path: activePath })
         }
       >
         @file
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="border-line hover:bg-hover rounded-nb border px-1.5 py-0.5 text-[10px] nb-motion"
+        className="border-line hover:bg-hover rounded-nb border px-1.5 py-0.5 text-micro nb-motion"
         onClick={() =>
           useAgent.getState().addChip({
             kind: 'folder',
@@ -493,28 +512,28 @@ function ChipRow(): React.JSX.Element {
         }
       >
         @folder
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="border-line hover:bg-hover rounded-nb border px-1.5 py-0.5 text-[10px] nb-motion"
+        className="border-line hover:bg-hover rounded-nb border px-1.5 py-0.5 text-micro nb-motion"
         onClick={() => useAgent.getState().addChip({ kind: 'vault' })}
       >
         @vault
-      </button>
+      </Button>
       {chips.map((chip, index) => (
         <span
           key={`${chip.kind}-${'path' in chip ? chip.path : 'vault'}-${index}`}
-          className="bg-selected text-ink rounded-nb flex items-center gap-1 px-1.5 py-0.5 text-[10px]"
+          className="bg-selected text-ink rounded-nb flex items-center gap-1 px-1.5 py-0.5 text-micro"
         >
           {chip.kind === 'vault' ? '@vault' : `@${chip.kind} ${chip.path || '/'}`}
-          <button
+          <Button
             type="button"
             className="text-muted"
             aria-label="Remove context"
             onClick={() => useAgent.getState().removeChip(index)}
           >
             ×
-          </button>
+          </Button>
         </span>
       ))}
     </div>

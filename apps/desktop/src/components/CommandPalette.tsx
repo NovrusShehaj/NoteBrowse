@@ -3,6 +3,8 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { FileText, Hash, Search, Terminal } from 'lucide-react';
 import type { QuickOpenHit, SearchHit } from '@notebrowse/shared-types';
 
+import { Kbd } from '@/components/ui/Kbd';
+import { Overlay, DialogPanel } from '@/components/ui/Overlay';
 import * as ipc from '@/ipc/commands';
 import { formatBinding, useCommands } from '@/lib/commands';
 import { basename } from '@/lib/paths';
@@ -30,15 +32,15 @@ export function CommandPalette({ open, initialMode, onOpenChange }: Props): Reac
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/25" />
-        <Dialog.Content
+        <Overlay />
+        <DialogPanel
           aria-label="Command palette"
-          className="border-line bg-raised fixed left-1/2 top-24 z-50 w-[min(640px,92vw)] -translate-x-1/2 rounded-nb-lg border shadow-lg"
+          className="fixed left-1/2 top-16 w-[min(640px,92vw)] -translate-x-1/2 max-h-[80vh] overflow-auto"
         >
           {/* Remounted per opening, so the query and selection always start
               from the mode the caller asked for. */}
           <PaletteBody initialMode={initialMode} onOpenChange={onOpenChange} />
-        </Dialog.Content>
+        </DialogPanel>
       </Dialog.Portal>
     </Dialog.Root>
   );
@@ -138,11 +140,11 @@ function PaletteBody({
       </Dialog.Title>
       <div className="border-line flex items-center gap-2 border-b px-3">
         {mode === 'commands' ? (
-          <Terminal size={15} className="text-subtle" aria-hidden />
+          <Terminal size={14} className="text-subtle" aria-hidden />
         ) : mode === 'search' ? (
-          <Search size={15} className="text-subtle" aria-hidden />
+          <Search size={14} className="text-subtle" aria-hidden />
         ) : (
-          <FileText size={15} className="text-subtle" aria-hidden />
+          <FileText size={14} className="text-subtle" aria-hidden />
         )}
         <input
           ref={(el) => el?.focus()}
@@ -170,7 +172,7 @@ function PaletteBody({
                 ? 'Search note contents…'
                 : 'Open a note…   (> commands, ? search)'
           }
-          className="flex-1 bg-transparent py-3 text-[14px] outline-none"
+          className="flex-1 bg-transparent py-3 text-title nb-focus"
         />
       </div>
 
@@ -178,7 +180,7 @@ function PaletteBody({
           list role, so a plain <li> inside it is an orphaned list item and a
           listbox child that is not an option. The empty state is neither. */}
       {count === 0 ? (
-        <p className="text-muted px-3 py-2 text-[12px]" role="status">
+        <p className="text-muted px-3 py-2 text-ui" role="status">
           No matches.
         </p>
       ) : null}
@@ -194,18 +196,16 @@ function PaletteBody({
                 aria-selected={i === active}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => choose(i)}
-                className={`flex cursor-default items-center gap-2 px-3 py-1.5 text-[12.5px] ${
+                className={`flex cursor-default items-center gap-2 px-3 py-1.5 text-ui ${
                   i === active ? 'bg-selected' : ''
                 }`}
               >
-                <span className="text-subtle w-24 shrink-0 truncate text-[11px]">
+                <span className="text-subtle w-24 shrink-0 truncate text-micro">
                   {command.category}
                 </span>
                 <span className="flex-1 truncate">{command.title}</span>
                 {bindingFor(command.id) ? (
-                  <kbd className="text-subtle font-mono text-[11px]">
-                    {formatBinding(bindingFor(command.id) ?? '')}
-                  </kbd>
+                  <Kbd>{formatBinding(bindingFor(command.id) ?? '')}</Kbd>
                 ) : null}
               </li>
             ))
@@ -222,15 +222,13 @@ function PaletteBody({
                   className={`cursor-default px-3 py-1.5 ${i === active ? 'bg-selected' : ''}`}
                 >
                   <div className="flex items-baseline gap-2">
-                    <span className="truncate text-[12.5px]">
-                      {hit.title || basename(hit.path)}
-                    </span>
-                    <span className="text-subtle truncate text-[11px]">{hit.path}</span>
+                    <span className="truncate text-ui">{hit.title || basename(hit.path)}</span>
+                    <span className="text-subtle truncate text-micro">{hit.path}</span>
                   </div>
                   {/* The snippet comes from SQLite with <mark> around the
                           match. It is rendered as text, with the marks turned
                           into elements here rather than by injecting HTML. */}
-                  <p className="text-muted text-[11px]">{renderSnippet(hit.snippet)}</p>
+                  <p className="text-muted text-micro">{renderSnippet(hit.snippet)}</p>
                 </li>
               ))
             : files.map((hit, i) => (
@@ -251,8 +249,8 @@ function PaletteBody({
                   ) : (
                     <FileText size={12} className="text-subtle" aria-hidden />
                   )}
-                  <span className="truncate text-[12.5px]">{hit.title || basename(hit.path)}</span>
-                  <span className="text-subtle flex-1 truncate text-right text-[11px]">
+                  <span className="truncate text-ui">{hit.title || basename(hit.path)}</span>
+                  <span className="text-subtle flex-1 truncate text-right text-micro">
                     {hit.path}
                   </span>
                 </li>
@@ -272,7 +270,7 @@ function renderSnippet(snippet: string): React.ReactNode[] {
   return snippet.split(/(<mark>[\s\S]*?<\/mark>)/g).map((part, i) => {
     const match = /^<mark>([\s\S]*?)<\/mark>$/.exec(part);
     return match ? (
-      <mark key={i} className="bg-warning-soft text-ink rounded-sm px-0.5">
+      <mark key={i} className="bg-accent-soft text-ink rounded-nb px-0.5">
         {match[1]}
       </mark>
     ) : (

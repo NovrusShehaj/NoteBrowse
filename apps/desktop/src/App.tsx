@@ -116,7 +116,7 @@ export function App(): React.JSX.Element {
           {fatal}
         </div>
       ) : null}
-      {vault ? <Workspace /> : <Onboarding />}
+      {vault ? <Workspace key={vault.id} /> : <Onboarding />}
       <Toaster />
     </>
   );

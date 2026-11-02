@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { PreviewFrameConfig, TrustLevel } from '@notebrowse/shared-types';
 
 import { PreviewPane } from './PreviewPane';
+import { useTabs } from '@/stores/tabs';
 
 vi.mock('@/ipc/commands', () => ({
   previewConfig: vi.fn(),
@@ -83,6 +84,28 @@ describe('PreviewPane', () => {
 
     await user.click(screen.getByLabelText('Forward'));
     expect(await screen.findByText('notes/b.md')).toBeTruthy();
+  });
+
+  it('offers a pinned editor handoff only after preview navigation diverges', async () => {
+    const user = userEvent.setup();
+    const openFile = vi.spyOn(useTabs.getState(), 'openFile').mockResolvedValue(undefined);
+    try {
+      render(<PreviewPane vaultId="v1" path="notes/a.md" contentKey="1" />);
+      const element = await frame();
+      expect(screen.queryByRole('button', { name: 'Open in editor' })).toBeNull();
+      fromFrame(element, {
+        type: 'nb:link-click',
+        path: 'notes/a.md',
+        href: './b.md',
+        external: false,
+      });
+      await user.click(await screen.findByRole('button', { name: 'Open in editor' }));
+      expect(openFile).toHaveBeenCalledWith('v1', 'notes/b.md', { pinned: true });
+      await user.click(screen.getByLabelText('Back'));
+      expect(screen.queryByRole('button', { name: 'Open in editor' })).toBeNull();
+    } finally {
+      openFile.mockRestore();
+    }
   });
 
   it('ignores a link that does not name a file inside the vault', async () => {

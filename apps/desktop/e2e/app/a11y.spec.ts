@@ -17,7 +17,7 @@ async function openVault(page: Page): Promise<void> {
   await page.goto(HARNESS);
   // Onboarding lists the recent vault; opening it gets us to the workspace.
   const recent = page.getByRole('button', { name: /Test Vault/i }).first();
-  if (await recent.isVisible().catch(() => false)) await recent.click();
+  await recent.click();
   await expect(page.getByRole('navigation', { name: 'Sidebar' })).toBeVisible();
 }
 

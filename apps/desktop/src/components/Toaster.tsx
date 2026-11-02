@@ -23,7 +23,7 @@ export function Toaster(): React.JSX.Element {
 
   return (
     <div
-      className="pointer-events-none fixed bottom-3 right-3 z-50 flex w-80 flex-col gap-2"
+      className="pointer-events-none fixed bottom-3 right-3 z-toast flex w-80 flex-col gap-2"
       // Assistive technology announces these as they arrive; they are never the
       // only place an outcome is reported.
       role="status"
@@ -32,13 +32,13 @@ export function Toaster(): React.JSX.Element {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`pointer-events-auto flex items-start gap-2 rounded-nb border border-line px-3 py-2 shadow-md ${TONE_CLASS[t.tone]}`}
+          className={`pointer-events-auto flex items-start gap-2 rounded-nb border border-line px-3 py-2 shadow-nb-md ${TONE_CLASS[t.tone]}`}
         >
-          <span className="flex-1 text-[12px] leading-snug">{t.message}</span>
+          <span className="flex-1 text-ui leading-snug">{t.message}</span>
           {t.action ? (
             <button
               type="button"
-              className="text-[12px] font-medium underline underline-offset-2"
+              className="text-ui font-medium underline underline-offset-2"
               onClick={() => {
                 t.action?.run();
                 dismiss(t.id);

@@ -3,6 +3,7 @@ import { Group, Panel, Separator, type PanelSize } from 'react-resizable-panels'
 import { FolderTree, Hash, Link, Search, Sparkles } from 'lucide-react';
 import type { Draft } from '@notebrowse/shared-types';
 
+import { IconButton } from '@/components/ui/Button';
 import { AgentPanel } from '@/components/AgentPanel';
 import { BacklinksPanel } from '@/components/BacklinksPanel';
 import { CommandPalette } from '@/components/CommandPalette';
@@ -356,48 +357,48 @@ export function Workspace(): React.JSX.Element {
       <div className="flex min-h-0 flex-1">
         <nav
           aria-label="Sidebar"
-          className="border-line bg-sunken flex w-11 shrink-0 flex-col items-center gap-1 border-r py-2"
+          className="bg-sunken flex w-11 shrink-0 flex-col items-center gap-1 py-2"
         >
           {SIDEBAR_TABS.map((tab) => (
-            <button
+            <IconButton
               key={tab.id}
               type="button"
               aria-pressed={sidebar === tab.id}
               aria-label={tab.label}
               title={tab.label}
-              className={`rounded-nb p-2 nb-motion ${
-                sidebar === tab.id ? 'bg-selected text-ink' : 'text-muted hover:bg-hover'
+              className={`h-9 w-9 border-l-2 border-transparent ${
+                sidebar === tab.id ? 'nb-selected text-ink' : 'text-muted hover:bg-hover'
               }`}
               onClick={() => setSidebar(tab.id)}
             >
               {tab.icon}
-            </button>
+            </IconButton>
           ))}
           <div className="flex-1" />
-          <button
+          <IconButton
             type="button"
             aria-pressed={agentOpen}
             aria-label="Assistant"
             title="Assistant"
-            className={`rounded-nb p-2 nb-motion ${
-              agentOpen ? 'bg-selected text-ink' : 'text-muted hover:bg-hover'
+            className={`h-9 w-9 border-l-2 border-transparent ${
+              agentOpen ? 'nb-selected text-ink' : 'text-muted hover:bg-hover'
             }`}
             onClick={() => setAgentOpen((open) => !open)}
           >
             <Sparkles size={16} aria-hidden />
-          </button>
-          <button
+          </IconButton>
+          <IconButton
             type="button"
             aria-pressed={backlinksOpen}
             aria-label="Backlinks"
             title="Backlinks"
-            className={`rounded-nb p-2 nb-motion ${
-              backlinksOpen ? 'bg-selected text-ink' : 'text-muted hover:bg-hover'
+            className={`h-9 w-9 border-l-2 border-transparent ${
+              backlinksOpen ? 'nb-selected text-ink' : 'text-muted hover:bg-hover'
             }`}
             onClick={() => setBacklinksOpen((open) => !open)}
           >
             <Link size={16} aria-hidden />
-          </button>
+          </IconButton>
         </nav>
 
         <Group orientation="horizontal" className="min-w-0 flex-1">

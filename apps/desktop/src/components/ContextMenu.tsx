@@ -59,7 +59,7 @@ export function ContextMenu({ x, y, items, onClose }: Props): React.JSX.Element 
       tabIndex={-1}
       onKeyDown={onKeyDown}
       style={{ left: x, top: y }}
-      className="border-line bg-raised fixed z-50 min-w-44 rounded-nb border py-1 shadow-lg"
+      className="border-line bg-raised fixed z-dialog min-w-44 rounded-nb border py-1 shadow-nb-lg"
     >
       {items.map((item) => (
         <div key={item.label}>
@@ -67,7 +67,7 @@ export function ContextMenu({ x, y, items, onClose }: Props): React.JSX.Element 
           <button
             type="button"
             role="menuitem"
-            className={`hover:bg-hover w-full px-3 py-1 text-left text-[12px] nb-motion ${
+            className={`hover:bg-hover w-full px-3 py-1 text-left text-ui nb-motion ${
               item.danger ? 'text-danger' : ''
             }`}
             onClick={() => {

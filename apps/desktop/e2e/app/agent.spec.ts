@@ -11,7 +11,7 @@ const HARNESS = 'http://localhost:1428/e2e/app/harness.html';
 async function openVault(page: Page): Promise<void> {
   await page.goto(HARNESS);
   const recent = page.getByRole('button', { name: /Test Vault/i }).first();
-  if (await recent.isVisible().catch(() => false)) await recent.click();
+  await recent.click();
   await expect(page.getByRole('navigation', { name: 'Sidebar' })).toBeVisible();
 }
 

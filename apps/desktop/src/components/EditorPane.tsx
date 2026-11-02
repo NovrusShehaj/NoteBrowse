@@ -2,6 +2,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { Columns2, Eye, FileCode2 } from 'lucide-react';
 
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Kbd } from '@/components/ui/Kbd';
 import { CodeEditor } from '@/components/CodeEditor';
 import { ConflictBanner } from '@/components/ConflictBanner';
 import { PreviewPane } from '@/components/PreviewPane';
@@ -16,9 +19,9 @@ import { useTabs, type ViewMode } from '@/stores/tabs';
 import { useVault } from '@/stores/vault';
 
 const MODES: { mode: ViewMode; label: string; icon: React.ReactNode }[] = [
-  { mode: 'source', label: 'Source', icon: <FileCode2 size={13} aria-hidden /> },
-  { mode: 'preview', label: 'Preview', icon: <Eye size={13} aria-hidden /> },
-  { mode: 'split', label: 'Split', icon: <Columns2 size={13} aria-hidden /> },
+  { mode: 'source', label: 'Source', icon: <FileCode2 size={14} aria-hidden /> },
+  { mode: 'preview', label: 'Preview', icon: <Eye size={14} aria-hidden /> },
+  { mode: 'split', label: 'Split', icon: <Columns2 size={14} aria-hidden /> },
 ];
 
 export function EditorPane(): React.JSX.Element {
@@ -71,18 +74,18 @@ export function EditorPane(): React.JSX.Element {
 
   if (!activePath || !buffer || !vault) {
     return (
-      <div className="text-subtle flex flex-1 items-center justify-center text-[13px]">
-        Select a note to start editing.
-      </div>
+      <EmptyState className="flex-1" title="Select a note to start editing.">
+        <p>
+          <Kbd>Mod+P</Kbd> to find a note.
+        </p>
+        <p className="mt-2 text-micro">Double-click a file to keep it open.</p>
+      </EmptyState>
     );
   }
 
   if (buffer.loading) {
     return (
-      <div
-        className="text-subtle flex flex-1 items-center justify-center text-[13px]"
-        role="status"
-      >
+      <div className="text-subtle flex flex-1 items-center justify-center text-ui" role="status">
         Opening {activePath}…
       </div>
     );
@@ -91,7 +94,7 @@ export function EditorPane(): React.JSX.Element {
   if (buffer.error && buffer.version === null) {
     return (
       <div className="flex flex-1 items-center justify-center p-6" role="alert">
-        <p className="text-danger text-[13px]">{buffer.error}</p>
+        <p className="text-danger text-ui">{buffer.error}</p>
       </div>
     );
   }
@@ -141,38 +144,41 @@ export function EditorPane(): React.JSX.Element {
       {buffer.recoveredDraft ? (
         <div
           role="status"
-          className="border-line bg-warning-soft text-ink border-b px-3 py-1.5 text-[12px]"
+          className="border-line bg-warning-soft text-ink border-b px-3 py-1.5 text-ui"
         >
           Recovered unsaved text from before NoteBrowse quit. Save to keep it, or reload the file to
           discard it.
         </div>
       ) : null}
       {buffer.readOnly ? (
-        <div className="border-line bg-warning-soft text-ink border-b px-3 py-1.5 text-[12px]">
+        <div className="border-line bg-warning-soft text-ink border-b px-3 py-1.5 text-ui">
           This file is not UTF-8 text. It is shown as closely as possible and cannot be saved.
         </div>
       ) : null}
 
       {previewable ? (
         <div
-          className="border-line flex h-7 shrink-0 items-center justify-end gap-0.5 border-b px-2"
+          className="bg-sunken flex h-8 shrink-0 items-center justify-end gap-0.5 px-2"
           role="group"
           aria-label="View mode"
         >
           {MODES.map((option) => (
-            <button
+            <Button
+              variant="ghost"
               key={option.mode}
               type="button"
               aria-pressed={mode === option.mode}
               title={option.label}
-              className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] nb-motion ${
-                mode === option.mode ? 'bg-selected text-ink' : 'text-muted hover:bg-hover'
+              className={`min-h-7 border-b-2 border-transparent px-2 text-micro ${
+                mode === option.mode
+                  ? 'bg-selected border-accent text-ink'
+                  : 'text-muted hover:bg-hover'
               }`}
               onClick={() => useTabs.getState().setViewMode(activePath, option.mode)}
             >
               {option.icon}
               {option.label}
-            </button>
+            </Button>
           ))}
         </div>
       ) : null}

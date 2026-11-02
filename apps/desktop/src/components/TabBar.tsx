@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Pin, X } from 'lucide-react';
 
 import { basename } from '@/lib/paths';
 import { useTabs } from '@/stores/tabs';
@@ -16,7 +16,7 @@ export function TabBar(): React.JSX.Element | null {
     <div
       role="tablist"
       aria-label="Open notes"
-      className="border-line bg-sunken flex h-9 shrink-0 items-stretch overflow-x-auto border-b"
+      className="border-line bg-sunken flex h-9 shrink-0 items-stretch overflow-x-auto"
     >
       {tabs.map((tab) => {
         const buffer = buffers[tab.path];
@@ -28,7 +28,8 @@ export function TabBar(): React.JSX.Element | null {
             role="tab"
             aria-selected={active}
             tabIndex={active ? 0 : -1}
-            title={tab.path}
+            aria-label={`${basename(tab.path)} — ${tab.pinned ? 'Pinned' : 'Preview — double-click to pin'}`}
+            title={`${tab.path} — ${tab.pinned ? 'Pinned' : 'Preview — double-click to pin'}`}
             onClick={() => useTabs.getState().activate(tab.path)}
             onDoubleClick={() => useTabs.getState().pin(tab.path)}
             onKeyDown={(e) => {
@@ -37,15 +38,20 @@ export function TabBar(): React.JSX.Element | null {
             onAuxClick={(e) => {
               if (e.button === 1) useTabs.getState().closeTab(tab.path);
             }}
-            className={`border-line group flex min-w-32 max-w-56 cursor-default items-center gap-2 border-r px-3 text-[12.5px] nb-motion ${
+            className={`border-line group flex min-w-32 max-w-56 cursor-default items-center gap-2 px-3 text-ui nb-motion ${
               active ? 'bg-bg text-ink' : 'text-muted hover:bg-hover'
             }`}
           >
+            <Pin
+              size={12}
+              aria-hidden
+              className={tab.pinned ? 'shrink-0 text-subtle' : 'shrink-0 text-muted rotate-45'}
+            />
             <span className={`truncate ${tab.pinned ? '' : 'italic'}`}>{basename(tab.path)}</span>
             <button
               type="button"
               aria-label={`Close ${basename(tab.path)}${dirty ? ' (unsaved changes)' : ''}`}
-              className="text-subtle hover:text-ink shrink-0 rounded p-0.5"
+              className="text-subtle hover:text-ink shrink-0 rounded-nb p-0.5"
               onClick={(e) => {
                 e.stopPropagation();
                 const state = useTabs.getState();
@@ -59,7 +65,7 @@ export function TabBar(): React.JSX.Element | null {
                   className="bg-accent block h-2 w-2 rounded-full group-hover:hidden"
                 />
               ) : null}
-              <X size={13} aria-hidden className={dirty ? 'hidden group-hover:block' : ''} />
+              <X size={14} aria-hidden className={dirty ? 'hidden group-hover:block' : ''} />
             </button>
           </div>
         );

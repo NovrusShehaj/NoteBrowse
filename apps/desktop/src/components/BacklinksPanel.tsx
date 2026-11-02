@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { CornerDownRight, FilePlus2, Link2Off } from 'lucide-react';
 import type { Backlink, OutgoingLink } from '@notebrowse/shared-types';
 
+import { PanelHeader } from '@/components/ui/PanelHeader';
+import { ListRow } from '@/components/ui/ListRow';
 import * as ipc from '@/ipc/commands';
 import { describeError } from '@/ipc/error';
 import { plannedNoteFor } from '@/lib/links';
@@ -74,27 +76,27 @@ export function BacklinksPanel({ path }: { path: string }): React.JSX.Element {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-auto">
       <section>
-        <h2 className="text-subtle border-line sticky top-0 border-b bg-sunken px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide">
-          Linked from ({incoming.length})
-        </h2>
+        <PanelHeader className="sticky top-0">
+          <h2>Linked from ({incoming.length})</h2>
+        </PanelHeader>
         {incoming.length === 0 ? (
-          <p className="text-subtle px-3 py-2 text-[12px]">No notes link here yet.</p>
+          <p className="text-subtle px-3 py-2 text-ui">No notes link here yet.</p>
         ) : (
           <ul>
             {incoming.map((link, i) => (
               <li key={`${link.fromPath}:${link.line}:${i}`}>
-                <button
+                <ListRow
                   type="button"
                   className="hover:bg-hover w-full px-3 py-1.5 text-left nb-motion"
                   onClick={() => open(link.fromPath)}
                 >
-                  <span className="block truncate text-[12.5px]">
+                  <span className="block truncate text-ui">
                     {link.fromTitle || basename(link.fromPath)}
                   </span>
-                  <span className="text-subtle block truncate text-[11px]">
+                  <span className="text-subtle block truncate text-micro">
                     {link.fromPath}:{link.line}
                   </span>
-                </button>
+                </ListRow>
               </li>
             ))}
           </ul>
@@ -103,28 +105,28 @@ export function BacklinksPanel({ path }: { path: string }): React.JSX.Element {
 
       {unresolved.length > 0 ? (
         <section>
-          <h2 className="text-subtle border-line sticky top-0 border-b bg-sunken px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide">
-            Points at nothing ({unresolved.length})
-          </h2>
+          <PanelHeader className="sticky top-0">
+            <h2>Points at nothing ({unresolved.length})</h2>
+          </PanelHeader>
           <ul>
             {unresolved.map((link, i) => (
               <li
                 key={`${link.targetRaw}:${link.line}:${i}`}
-                className="group flex items-center gap-1.5 px-3 py-1.5 text-[12px]"
+                className="group flex items-center gap-1.5 px-3 py-1.5 text-ui"
               >
                 <Link2Off size={12} className="text-warning shrink-0" aria-hidden />
                 <span className="flex-1 truncate">{link.targetRaw}</span>
-                <span className="text-subtle text-[11px]">line {link.line}</span>
+                <span className="text-subtle text-micro">line {link.line}</span>
                 {plannedNoteFor(path, link.targetRaw) ? (
-                  <button
+                  <ListRow
                     type="button"
                     aria-label={`Create note for ${link.targetRaw}`}
                     title={`Create note for ${link.targetRaw}`}
-                    className="hover:bg-hover text-muted hover:text-ink shrink-0 rounded p-1 nb-motion"
+                    className="hover:bg-hover text-muted hover:text-ink shrink-0 rounded-nb p-1 nb-motion"
                     onClick={() => void create(link.targetRaw)}
                   >
                     <FilePlus2 size={12} aria-hidden />
-                  </button>
+                  </ListRow>
                 ) : null}
               </li>
             ))}
@@ -133,25 +135,23 @@ export function BacklinksPanel({ path }: { path: string }): React.JSX.Element {
       ) : null}
 
       <section>
-        <h2 className="text-subtle border-line sticky top-0 border-b bg-sunken px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide">
-          Links to ({outgoing.length - unresolved.length})
-        </h2>
+        <PanelHeader className="sticky top-0">
+          <h2>Links to ({outgoing.length - unresolved.length})</h2>
+        </PanelHeader>
         <ul>
           {outgoing
             .filter((l) => l.targetFile !== null)
             .map((link, i) => (
               <li key={`${link.targetFile}:${link.line}:${i}`}>
-                <button
+                <ListRow
                   type="button"
                   className="hover:bg-hover flex w-full items-center gap-1.5 px-3 py-1.5 text-left nb-motion"
                   onClick={() => link.targetFile && open(link.targetFile)}
                 >
                   <CornerDownRight size={12} className="text-subtle shrink-0" aria-hidden />
-                  <span className="flex-1 truncate text-[12.5px]">
-                    {basename(link.targetFile ?? '')}
-                  </span>
-                  <span className="text-subtle text-[11px]">line {link.line}</span>
-                </button>
+                  <span className="flex-1 truncate text-ui">{basename(link.targetFile ?? '')}</span>
+                  <span className="text-subtle text-micro">line {link.line}</span>
+                </ListRow>
               </li>
             ))}
         </ul>

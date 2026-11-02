@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, OctagonX, RotateCw, SquareTerminal, X } from 'lucide-react';
 import type { PreviewFrameConfig } from '@notebrowse/shared-types';
 
+import { Button, IconButton } from '@/components/ui/Button';
 import { PreviewHost, type ConsoleEntry } from '@/components/PreviewHost';
 import { StylesChip } from '@/components/StylesChip';
 import { TrustShield } from '@/components/TrustShield';
@@ -142,48 +143,53 @@ export function PreviewPane({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-line bg-raised flex h-8 shrink-0 items-center gap-1 border-b px-2">
-        <button
+      <div className="bg-raised flex min-h-8 shrink-0 flex-wrap items-center gap-1 px-2">
+        <IconButton
           type="button"
           aria-label="Back"
           title="Back"
-          className="hover:bg-hover text-muted rounded p-1 nb-motion disabled:opacity-40"
           disabled={!canBack(nav)}
           onClick={() => setNav(backNav)}
         >
-          <ArrowLeft size={13} aria-hidden />
-        </button>
-        <button
+          <ArrowLeft size={14} aria-hidden />
+        </IconButton>
+        <IconButton
           type="button"
           aria-label="Forward"
           title="Forward"
-          className="hover:bg-hover text-muted rounded p-1 nb-motion disabled:opacity-40"
           disabled={!canForward(nav)}
           onClick={() => setNav(forwardNav)}
         >
-          <ArrowRight size={13} aria-hidden />
-        </button>
-        <button
+          <ArrowRight size={14} aria-hidden />
+        </IconButton>
+        <IconButton
           type="button"
           aria-label="Reload preview"
           title="Reload preview"
-          className="hover:bg-hover text-muted rounded p-1 nb-motion"
           onClick={reload}
         >
-          <RotateCw size={13} aria-hidden />
-        </button>
+          <RotateCw size={14} aria-hidden />
+        </IconButton>
         {scriptsCanRun(trust) && !stopped ? (
-          <button
+          <IconButton
             type="button"
             aria-label="Stop scripts in this preview"
             title="Stop scripts"
-            className="hover:bg-hover text-muted rounded p-1 nb-motion"
             onClick={() => setStopped(true)}
           >
-            <OctagonX size={13} aria-hidden />
-          </button>
+            <OctagonX size={14} aria-hidden />
+          </IconButton>
         ) : null}
-        <span className="text-subtle flex-1 truncate px-1 text-[11px]">{shown}</span>
+        <span className="text-subtle flex-1 truncate px-1 text-micro">{shown}</span>
+        {shown !== path ? (
+          <Button
+            variant="ghost"
+            className="text-micro"
+            onClick={() => void useTabs.getState().openFile(vaultId, shown, { pinned: true })}
+          >
+            Open in editor
+          </Button>
+        ) : null}
         <StylesChip
           request={styles.request}
           compiling={styles.compiling}
@@ -202,33 +208,27 @@ export function PreviewPane({
             onChanged={reload}
           />
         ) : null}
-        <button
+        <IconButton
           type="button"
           aria-label={consoleOpen ? 'Hide preview console' : 'Show preview console'}
           title="Preview console"
           aria-pressed={consoleOpen}
-          className={`hover:bg-hover rounded p-1 nb-motion ${
-            blocked > 0 ? 'text-warning' : 'text-muted'
-          }`}
+          className={`${blocked > 0 ? 'text-warning' : 'text-muted'}`}
           onClick={() => setConsoleOpen((open) => !open)}
         >
-          <SquareTerminal size={13} aria-hidden />
-        </button>
+          <SquareTerminal size={14} aria-hidden />
+        </IconButton>
       </div>
 
       {stalled && !stopped ? (
         <div
           role="alert"
-          className="border-line bg-warning-soft flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-[12px]"
+          className="border-line bg-warning-soft flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-ui"
         >
           <span className="flex-1">This note has stopped responding.</span>
-          <button
-            type="button"
-            className="border-line hover:bg-hover rounded border px-2 py-0.5 nb-motion"
-            onClick={() => setStopped(true)}
-          >
+          <Button type="button" onClick={() => setStopped(true)}>
             Stop it
-          </button>
+          </Button>
         </div>
       ) : null}
 
@@ -249,17 +249,17 @@ export function PreviewPane({
       {consoleOpen ? (
         <div className="border-line bg-sunken flex h-40 shrink-0 flex-col border-t">
           <div className="border-line flex h-6 items-center justify-between border-b px-2">
-            <span className="text-subtle text-[11px] uppercase tracking-wide">Preview console</span>
-            <button
+            <span className="text-subtle text-micro uppercase tracking-wide">Preview console</span>
+            <IconButton
               type="button"
               aria-label="Close preview console"
               className="text-subtle hover:text-ink"
               onClick={() => setConsoleOpen(false)}
             >
               <X size={12} aria-hidden />
-            </button>
+            </IconButton>
           </div>
-          <ul className="nb-selectable flex-1 overflow-auto p-2 font-mono text-[11px]">
+          <ul className="nb-selectable flex-1 overflow-auto p-2 font-mono text-micro">
             {entries.length === 0 ? (
               <li className="text-subtle">Nothing yet.</li>
             ) : (

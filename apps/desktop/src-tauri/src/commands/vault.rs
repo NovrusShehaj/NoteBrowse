@@ -76,7 +76,7 @@ fn vault_of(state: &AppState, vault_id: &str) -> CommandResult<Arc<OpenVault>> {
 }
 
 #[tauri::command]
-pub fn vault_open(
+pub async fn vault_open(
     app: AppHandle,
     state: State<'_, AppState>,
     path: String,
@@ -114,7 +114,7 @@ pub fn vault_info(state: State<'_, AppState>, vault_id: String) -> CommandResult
 }
 
 #[tauri::command]
-pub fn vault_set_workspace(
+pub async fn vault_set_workspace(
     app: AppHandle,
     state: State<'_, AppState>,
     vault_id: String,
@@ -126,7 +126,7 @@ pub fn vault_set_workspace(
 }
 
 #[tauri::command]
-pub fn vault_list_dir(
+pub async fn vault_list_dir(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -138,7 +138,7 @@ pub fn vault_list_dir(
 }
 
 #[tauri::command]
-pub fn vault_read_text(
+pub async fn vault_read_text(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -149,7 +149,7 @@ pub fn vault_read_text(
 }
 
 #[tauri::command]
-pub fn vault_stat(
+pub async fn vault_stat(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -166,7 +166,7 @@ pub fn vault_stat(
 /// silent data loss; `None` means "overwrite", which the UI only sends after the
 /// user has chosen to.
 #[tauri::command]
-pub fn vault_write_text(
+pub async fn vault_write_text(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -189,7 +189,9 @@ pub fn vault_write_text(
     let version = vault
         .write_lock
         .with(|| write_atomic_journaled(&vp, &bytes, &guard, Some(&vault.journal)))?;
-    vault.set_draft(vp.rel(), None);
+    // Only clear the draft if no newer keystroke replaced it while the write
+    // was in flight.
+    vault.clear_draft_if(vp.rel(), &content);
     Ok(version)
 }
 
@@ -213,7 +215,7 @@ impl From<NewNoteKind> for EntryKind {
 }
 
 #[tauri::command]
-pub fn vault_create_note(
+pub async fn vault_create_note(
     state: State<'_, AppState>,
     vault_id: String,
     dir: String,
@@ -229,7 +231,7 @@ pub fn vault_create_note(
 }
 
 #[tauri::command]
-pub fn vault_create_folder(
+pub async fn vault_create_folder(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -242,7 +244,7 @@ pub fn vault_create_folder(
 /// How many notes link to `path`, so the UI can offer to update them before a
 /// rename rather than after the links are already broken.
 #[tauri::command]
-pub fn vault_rename_preview(
+pub async fn vault_rename_preview(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -285,7 +287,7 @@ pub struct RenameResult {
 /// The referencing notes are collected *before* the rename: afterwards the
 /// index no longer knows what those links used to point at.
 #[tauri::command]
-pub fn vault_rename(
+pub async fn vault_rename(
     state: State<'_, AppState>,
     vault_id: String,
     from: String,
@@ -379,7 +381,7 @@ pub fn vault_rename(
 }
 
 #[tauri::command]
-pub fn vault_delete(
+pub async fn vault_delete(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -395,7 +397,7 @@ pub fn vault_delete(
 }
 
 #[tauri::command]
-pub fn vault_restore_from_trash(
+pub async fn vault_restore_from_trash(
     state: State<'_, AppState>,
     vault_id: String,
     token: String,
@@ -493,7 +495,7 @@ pub async fn vault_save_as(
 /// `filename` is a single path component. The host sanitises it and refuses
 /// anything that would escape that folder.
 #[tauri::command]
-pub fn vault_import_attachment(
+pub async fn vault_import_attachment(
     state: State<'_, AppState>,
     vault_id: String,
     filename: String,

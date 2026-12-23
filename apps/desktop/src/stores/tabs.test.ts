@@ -12,6 +12,7 @@ vi.mock('@/ipc/commands', () => ({
   clearDraft: vi.fn(async () => undefined),
   setDraftForPreview: vi.fn(async () => undefined),
   saveAs: vi.fn(),
+  toggleTask: vi.fn(async () => undefined),
 }));
 
 const ipc = await import('@/ipc/commands');
@@ -186,6 +187,44 @@ describe('tabs and buffers', () => {
     await useTabs.getState().saveAs(VAULT, 'a.md');
     expect(ipc.saveAs).toHaveBeenCalledWith(VAULT, 'a.md', 'body');
     expect(useTabs.getState().activePath).toBe('copy.md');
+  });
+
+  it('toggles a task checkbox in the open buffer without writing stale disk content', async () => {
+    vi.mocked(ipc.readText).mockResolvedValue(file('a.md', '- [ ] one\n- [x] two'));
+    await useTabs.getState().openFile(VAULT, 'a.md');
+    // Unsaved typing arrives before the checkbox click; it must survive.
+    useTabs.getState().setContent(VAULT, 'a.md', '- [ ] one\n- [x] two\nunsaved');
+
+    await useTabs.getState().toggleTask(VAULT, 'a.md', 1, true);
+    await useTabs.getState().toggleTask(VAULT, 'a.md', 2, false);
+
+    const buffer = useTabs.getState().buffers['a.md'];
+    expect(buffer?.content).toBe('- [x] one\n- [ ] two\nunsaved');
+    expect(buffer?.saved).toBe('- [ ] one\n- [x] two');
+    expect(useTabs.getState().isDirty('a.md')).toBe(true);
+    expect(ipc.setDraftForPreview).toHaveBeenLastCalledWith(
+      VAULT,
+      'a.md',
+      '- [x] one\n- [ ] two\nunsaved',
+    );
+    expect(ipc.toggleTask).not.toHaveBeenCalled();
+    expect(ipc.writeText).not.toHaveBeenCalled();
+  });
+
+  it('sends task toggles for preview-only notes to the host', async () => {
+    await useTabs.getState().toggleTask(VAULT, 'other.md', 3, true);
+    expect(ipc.toggleTask).toHaveBeenCalledWith(VAULT, 'other.md', 3, true);
+  });
+
+  it('rejects a checkbox toggle that is not a task line in an open buffer', async () => {
+    vi.mocked(ipc.readText).mockResolvedValue(file('a.md', 'plain line'));
+    await useTabs.getState().openFile(VAULT, 'a.md');
+
+    await expect(useTabs.getState().toggleTask(VAULT, 'a.md', 1, true)).rejects.toThrow(
+      /not a task/i,
+    );
+    expect(useTabs.getState().buffers['a.md']?.content).toBe('plain line');
+    expect(ipc.toggleTask).not.toHaveBeenCalled();
   });
 
   it('autosaves after the configured idle delay', async () => {

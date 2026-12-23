@@ -26,7 +26,9 @@ cargo test --workspace
 pnpm --filter @notebrowse/desktop exec playwright test
 ```
 
-`scripts/check-all.sh` runs the same gates CI does.
+`scripts/check-all.sh` runs the local format, lint, typecheck, unit-test,
+Rust, and (when installed) `cargo-deny` gates. The Playwright suite and the
+generated-artifact drift checks are separate and run in CI.
 
 ## Conventions
 

@@ -129,6 +129,16 @@ impl OpenVault {
         }
     }
 
+    /// Drop a draft only if it still matches what was just saved. A keystroke
+    /// that arrived while the write was running stays in the draft until the
+    /// next save instead of being cleared by the older write.
+    pub fn clear_draft_if(&self, rel: &str, saved: &str) {
+        let mut g = self.drafts.write().expect("drafts poisoned");
+        if g.get(rel).map(String::as_str) == Some(saved) {
+            g.remove(rel);
+        }
+    }
+
     /// Rebuild the ignore matcher and restart the watcher so both agree.
     pub fn set_workspace(&self, app: &AppHandle, config: WorkspaceConfig) -> CommandResult<()> {
         let ignores = Arc::new(IgnoreSet::new(&IgnoreConfig {

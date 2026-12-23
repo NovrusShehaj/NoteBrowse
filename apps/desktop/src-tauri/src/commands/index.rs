@@ -26,7 +26,10 @@ pub struct IndexState {
 }
 
 #[tauri::command]
-pub fn index_state(state: State<'_, AppState>, vault_id: String) -> CommandResult<IndexState> {
+pub async fn index_state(
+    state: State<'_, AppState>,
+    vault_id: String,
+) -> CommandResult<IndexState> {
     let vault = state.vault(&vault_id)?;
     let stats = vault.index.with(|index| index.stats())?;
     Ok(IndexState {
@@ -36,13 +39,13 @@ pub fn index_state(state: State<'_, AppState>, vault_id: String) -> CommandResul
 }
 
 #[tauri::command]
-pub fn index_rescan(state: State<'_, AppState>, vault_id: String) -> CommandResult<()> {
+pub async fn index_rescan(state: State<'_, AppState>, vault_id: String) -> CommandResult<()> {
     state.vault(&vault_id)?.index.request_full_scan();
     Ok(())
 }
 
 #[tauri::command]
-pub fn index_search(
+pub async fn index_search(
     state: State<'_, AppState>,
     vault_id: String,
     query: String,
@@ -54,7 +57,7 @@ pub fn index_search(
 }
 
 #[tauri::command]
-pub fn index_quick_open(
+pub async fn index_quick_open(
     state: State<'_, AppState>,
     vault_id: String,
     query: String,
@@ -66,7 +69,7 @@ pub fn index_quick_open(
 }
 
 #[tauri::command]
-pub fn index_backlinks(
+pub async fn index_backlinks(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -77,7 +80,7 @@ pub fn index_backlinks(
 }
 
 #[tauri::command]
-pub fn index_outgoing_links(
+pub async fn index_outgoing_links(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -97,7 +100,7 @@ pub struct UnresolvedLink {
 }
 
 #[tauri::command]
-pub fn index_unresolved_links(
+pub async fn index_unresolved_links(
     state: State<'_, AppState>,
     vault_id: String,
     limit: Option<u32>,
@@ -124,7 +127,10 @@ pub struct TagCount {
 }
 
 #[tauri::command]
-pub fn index_tags(state: State<'_, AppState>, vault_id: String) -> CommandResult<Vec<TagCount>> {
+pub async fn index_tags(
+    state: State<'_, AppState>,
+    vault_id: String,
+) -> CommandResult<Vec<TagCount>> {
     let vault = state.vault(&vault_id)?;
     let rows = vault.index.with(|index| index.tags())?;
     Ok(rows
@@ -134,7 +140,7 @@ pub fn index_tags(state: State<'_, AppState>, vault_id: String) -> CommandResult
 }
 
 #[tauri::command]
-pub fn index_files_with_tag(
+pub async fn index_files_with_tag(
     state: State<'_, AppState>,
     vault_id: String,
     tag: String,
@@ -154,7 +160,7 @@ pub struct OutlineHeading {
 }
 
 #[tauri::command]
-pub fn index_outline(
+pub async fn index_outline(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -175,7 +181,7 @@ pub fn index_outline(
 
 /// Notes most recently written on disk, for the recents list.
 #[tauri::command]
-pub fn index_recent_notes(
+pub async fn index_recent_notes(
     state: State<'_, AppState>,
     vault_id: String,
     limit: Option<u32>,
@@ -187,7 +193,7 @@ pub fn index_recent_notes(
 
 /// Note suggestions for `[[` autocomplete in the editor.
 #[tauri::command]
-pub fn index_suggest_notes(
+pub async fn index_suggest_notes(
     state: State<'_, AppState>,
     vault_id: String,
     query: String,

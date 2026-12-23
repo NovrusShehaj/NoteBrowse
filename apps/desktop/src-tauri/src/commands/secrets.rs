@@ -36,54 +36,70 @@ pub fn entry_for(provider_id: &str) -> CommandResult<Entry> {
 
 /// Store a key. The value is moved straight into the keychain and is not logged,
 /// echoed, or kept in memory beyond this call.
-#[tauri::command]
-pub fn secrets_set(
-    state: State<'_, AppState>,
-    provider_id: String,
-    secret: String,
-) -> CommandResult<()> {
+fn store_secret(state: &AppState, provider_id: &str, secret: &str) -> CommandResult<()> {
     if secret.trim().is_empty() {
         return Err(CommandError::new(
             "empty_secret",
             "An empty key cannot be stored.",
         ));
     }
-    entry_for(&provider_id)?
-        .set_password(&secret)
+    entry_for(provider_id)?
+        .set_password(secret)
         .map_err(|e| CommandError::new("keychain", format!("could not save the key: {e}")))?;
-    providers::update_key_hint(&state.paths, &provider_id, providers::key_hint(&secret))?;
+    providers::update_key_hint(&state.paths, provider_id, providers::key_hint(secret))?;
     Ok(())
 }
 
 /// Whether a key exists. Deliberately a boolean: there is no command that
 /// returns the key itself.
-#[tauri::command]
-pub fn secrets_has(provider_id: String) -> CommandResult<bool> {
-    match entry_for(&provider_id)?.get_password() {
+fn has_secret(provider_id: &str) -> CommandResult<bool> {
+    match entry_for(provider_id)?.get_password() {
         Ok(_) => Ok(true),
         Err(keyring::Error::NoEntry) => Ok(false),
         Err(e) => Err(CommandError::new("keychain", e.to_string())),
     }
 }
 
-#[tauri::command]
-pub fn secrets_delete(state: State<'_, AppState>, provider_id: String) -> CommandResult<()> {
-    match entry_for(&provider_id)?.delete_credential() {
+fn delete_secret(state: &AppState, provider_id: &str) -> CommandResult<()> {
+    match entry_for(provider_id)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => {
-            providers::update_key_hint(&state.paths, &provider_id, None)?;
+            providers::update_key_hint(&state.paths, provider_id, None)?;
             Ok(())
         }
         Err(e) => Err(CommandError::new("keychain", e.to_string())),
     }
 }
 
-#[tauri::command]
-pub fn providers_list(state: State<'_, AppState>) -> CommandResult<Vec<Provider>> {
+fn list_providers(state: &AppState) -> CommandResult<Vec<Provider>> {
     let mut providers = providers::load(&state.paths);
     for provider in &mut providers {
-        provider.has_key = secrets_has(provider.id.clone()).unwrap_or(false);
+        provider.has_key = has_secret(&provider.id).unwrap_or(false);
     }
     Ok(providers)
+}
+
+#[tauri::command]
+pub async fn secrets_set(
+    state: State<'_, AppState>,
+    provider_id: String,
+    secret: String,
+) -> CommandResult<()> {
+    store_secret(&state, &provider_id, &secret)
+}
+
+#[tauri::command]
+pub async fn secrets_has(provider_id: String) -> CommandResult<bool> {
+    has_secret(&provider_id)
+}
+
+#[tauri::command]
+pub async fn secrets_delete(state: State<'_, AppState>, provider_id: String) -> CommandResult<()> {
+    delete_secret(&state, &provider_id)
+}
+
+#[tauri::command]
+pub async fn providers_list(state: State<'_, AppState>) -> CommandResult<Vec<Provider>> {
+    list_providers(&state)
 }
 
 /// Add or update a provider.
@@ -91,7 +107,7 @@ pub fn providers_list(state: State<'_, AppState>) -> CommandResult<Vec<Provider>
 /// The base URL is checked here, once, and the host it names becomes the only
 /// host requests to this provider may reach.
 #[tauri::command]
-pub fn providers_upsert(
+pub async fn providers_upsert(
     state: State<'_, AppState>,
     provider: Provider,
 ) -> CommandResult<Vec<Provider>> {
@@ -136,11 +152,11 @@ pub fn providers_upsert(
         None => providers_list.push(provider),
     }
     providers::save(&state.paths, &providers_list)?;
-    self::providers_list(state)
+    list_providers(&state)
 }
 
 #[tauri::command]
-pub fn providers_remove(
+pub async fn providers_remove(
     state: State<'_, AppState>,
     provider_id: String,
 ) -> CommandResult<Vec<Provider>> {
@@ -155,6 +171,6 @@ pub fn providers_remove(
     providers::save(&state.paths, &list)?;
     // Removing a provider removes its key too: leaving an orphaned secret in
     // the keychain would be a surprise.
-    secrets_delete(state.clone(), provider_id)?;
-    providers_list(state)
+    delete_secret(&state, &provider_id)?;
+    list_providers(&state)
 }

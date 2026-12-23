@@ -16,7 +16,7 @@ use crate::protocol;
 use crate::state::AppState;
 
 #[tauri::command]
-pub fn preview_config(
+pub async fn preview_config(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -60,7 +60,7 @@ pub struct TrustState {
 }
 
 #[tauri::command]
-pub fn trust_state(
+pub async fn trust_state(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -80,7 +80,7 @@ pub fn trust_state(
 /// a grant that names a path outside the vault would be meaningless, and storing
 /// it would make the trust file harder to reason about later.
 #[tauri::command]
-pub fn trust_grant(
+pub async fn trust_grant(
     state: State<'_, AppState>,
     vault_id: String,
     scope: TrustScope,
@@ -105,7 +105,7 @@ pub fn trust_grant(
 
     let store = state.trust.for_vault(&state.paths, &vault_id);
     store.grant(TrustGrant {
-        scope,
+        scope: scope.clone(),
         level,
         granted_at_ms: nb_core::vault::io::now_ms(),
         allowed_domains,
@@ -113,12 +113,13 @@ pub fn trust_grant(
     tracing::info!(vault = %vault_id, level = trust_label(level), "trust granted");
     Ok(TrustState {
         grants: store.all(),
-        effective: store.level_for(""),
+        // The level that applies at the granted scope, not the vault root's.
+        effective: store.effective_for_scope(&scope),
     })
 }
 
 #[tauri::command]
-pub fn trust_revoke(
+pub async fn trust_revoke(
     state: State<'_, AppState>,
     vault_id: String,
     scope: TrustScope,
@@ -129,7 +130,7 @@ pub fn trust_revoke(
 }
 
 #[tauri::command]
-pub fn trust_revoke_all(
+pub async fn trust_revoke_all(
     state: State<'_, AppState>,
     vault_id: String,
 ) -> CommandResult<Vec<TrustGrant>> {
@@ -144,7 +145,7 @@ pub fn trust_revoke_all(
 /// The scheme allowlist is the point: a preview can ask for anything, and only
 /// three schemes ever reach the operating system.
 #[tauri::command]
-pub fn preview_open_external(app: tauri::AppHandle, url: String) -> CommandResult<()> {
+pub async fn preview_open_external(app: tauri::AppHandle, url: String) -> CommandResult<()> {
     let lower = url.trim().to_ascii_lowercase();
     let allowed = lower.starts_with("http://")
         || lower.starts_with("https://")
@@ -163,10 +164,16 @@ pub fn preview_open_external(app: tauri::AppHandle, url: String) -> CommandResul
 /// Tick or untick a task list item, by line, from the preview.
 ///
 /// The line number arrives from the preview frame, which is untrusted, so it is
-/// checked against the file rather than believed: an out-of-range line, or a
-/// line that is not a task item, is refused instead of rewritten.
+/// checked against the note's text rather than believed: an out-of-range line,
+/// or a line that is not a task item, is refused instead of rewritten.
+///
+/// The preview renders the host draft when one exists, so line numbers refer
+/// to the draft. A draft edit updates the draft only - the open editor buffer
+/// owns saving it - rather than writing the older on-disk text and discarding
+/// unsaved work. Without a draft, the file is version-checked, written
+/// atomically, and journaled like any other edit.
 #[tauri::command]
-pub fn note_toggle_task(
+pub async fn note_toggle_task(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -175,12 +182,40 @@ pub fn note_toggle_task(
 ) -> CommandResult<()> {
     let vault = state.vault(&vault_id)?;
     let note = vault.root.resolve(&path)?;
-    let file = nb_core::vault::read_text(&note)?;
-    if file.read_only {
-        return Err(CommandError::new("not_utf8", "This file cannot be edited."));
-    }
+    let (source, file) = match vault.draft(note.rel()) {
+        Some(draft) => (draft, None),
+        None => {
+            let file = nb_core::vault::read_text(&note)?;
+            if file.read_only {
+                return Err(CommandError::new("not_utf8", "This file cannot be edited."));
+            }
+            let content = file.content.clone();
+            (content, Some(file))
+        }
+    };
+    let content = toggle_task_in(&source, line, checked)?;
 
-    let mut lines: Vec<String> = file.content.split('\n').map(str::to_string).collect();
+    match file {
+        Some(file) => {
+            let bytes = nb_core::vault::encode_text(&content, file.line_ending, file.had_bom);
+            vault.write_lock.with(|| {
+                nb_core::vault::io::write_atomic_journaled(
+                    &note,
+                    &bytes,
+                    &nb_core::vault::WriteGuard::Expect(file.version.clone()),
+                    Some(&vault.journal),
+                )
+            })?;
+            vault.set_draft(note.rel(), None);
+        }
+        None => vault.set_draft(note.rel(), Some(content)),
+    }
+    Ok(())
+}
+
+/// Apply a task-marker toggle to `content` at a 1-based line number.
+fn toggle_task_in(content: &str, line: u32, checked: bool) -> CommandResult<String> {
+    let mut lines: Vec<String> = content.split('\n').map(str::to_string).collect();
     let index = line
         .checked_sub(1)
         .ok_or_else(|| CommandError::new("bad_line", "Task lines are numbered from 1."))?
@@ -198,19 +233,7 @@ pub fn note_toggle_task(
         ));
     };
     lines[index] = replaced;
-
-    let content = lines.join("\n");
-    let bytes = nb_core::vault::encode_text(&content, file.line_ending, file.had_bom);
-    vault.write_lock.with(|| {
-        nb_core::vault::io::write_atomic_journaled(
-            &note,
-            &bytes,
-            &nb_core::vault::WriteGuard::Expect(file.version.clone()),
-            Some(&vault.journal),
-        )
-    })?;
-    vault.set_draft(note.rel(), None);
-    Ok(())
+    Ok(lines.join("\n"))
 }
 
 /// Replace `- [ ]` with `- [x]` (or back), preserving indentation and marker.
@@ -248,7 +271,32 @@ fn is_plausible_host(domain: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_plausible_host, toggle_task_marker};
+    use super::{is_plausible_host, toggle_task_in, toggle_task_marker};
+
+    #[test]
+    fn task_toggle_edits_the_requested_line_and_rejects_bad_lines() {
+        let source = "- [ ] one\n- [x] two";
+        assert_eq!(
+            toggle_task_in(source, 1, true).unwrap(),
+            "- [x] one\n- [x] two"
+        );
+        assert_eq!(
+            toggle_task_in(source, 2, false).unwrap(),
+            "- [ ] one\n- [ ] two"
+        );
+        assert_eq!(
+            toggle_task_in(source, 0, true).unwrap_err().code,
+            "bad_line"
+        );
+        assert_eq!(
+            toggle_task_in(source, 9, true).unwrap_err().code,
+            "bad_line"
+        );
+        assert_eq!(
+            toggle_task_in("just text", 1, true).unwrap_err().code,
+            "not_a_task"
+        );
+    }
 
     #[test]
     fn task_markers_toggle_without_disturbing_the_line() {

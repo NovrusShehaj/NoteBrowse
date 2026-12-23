@@ -149,6 +149,15 @@ jobs:
       - run: git diff --exit-code -- packages/preview-shim/dist
       - run: cargo run -q -p nb-core --example preview_fixtures
       - run: git diff --exit-code -- apps/desktop/e2e/security/fixtures
+      # Rust types exported with `#[ts(export)]` must match the checked-in
+      # TypeScript contract; a stale generated file would let the webview and
+      # host disagree at runtime while both still typecheck.
+      - name: Regenerate the TypeScript IPC contract
+        run: pnpm gen:types
+      - name: Check the generated TypeScript contract is committed
+        run: |
+          git diff --exit-code -- packages/shared-types/src/generated
+          test -z "$(git ls-files --others --exclude-standard -- packages/shared-types/src/generated)"
       - run: pnpm --filter @notebrowse/desktop run build:e2e-worker
       - name: Install Playwright browsers and dependencies (GitHub-hosted)
         if: vars.CI_RUNS_ON == ''

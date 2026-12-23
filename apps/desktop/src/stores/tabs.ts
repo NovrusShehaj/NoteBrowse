@@ -75,6 +75,7 @@ interface TabsStore {
   closeOthers: (path: string) => void;
   pin: (path: string) => void;
   setContent: (vaultId: string, path: string, content: string) => void;
+  toggleTask: (vaultId: string, path: string, line: number, checked: boolean) => Promise<void>;
   save: (vaultId: string, path: string, options?: { force?: boolean }) => Promise<void>;
   reload: (vaultId: string, path: string) => Promise<void>;
   keepMine: (vaultId: string, path: string) => Promise<void>;
@@ -96,6 +97,20 @@ interface TabsStore {
 const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const DRAFT_INTERVAL_MS = 5000;
+
+/**
+ * Toggle the `[ ]`/`[x]` marker on a Markdown task-list line, preserving
+ * indentation and bullet character. Mirrors `toggle_task_marker` in the host.
+ */
+export function toggleTaskMarker(line: string, checked: boolean): string | null {
+  const trimmed = line.trimStart();
+  const indent = line.slice(0, line.length - trimmed.length);
+  const marker = trimmed.slice(0, 2);
+  if (marker !== '- ' && marker !== '* ' && marker !== '+ ') return null;
+  const body = trimmed.slice(2);
+  if (!/^\[[ xX]\]/.test(body)) return null;
+  return `${indent}${marker}[${checked ? 'x' : ' '}]${body.slice(3)}`;
+}
 
 function bufferFromFile(file: TextFile): Buffer {
   return {
@@ -248,6 +263,39 @@ export const useTabs = create<TabsStore>((set, get) => ({
 
     // Keep the preview showing what the user is typing.
     void ipc.setDraftForPreview(vaultId, path, content).catch(() => undefined);
+  },
+
+  /**
+   * Toggle a task-list checkbox from the preview.
+   *
+   * When the note is open in a buffer, the preview is showing that buffer's
+   * draft, so the line number refers to the buffer's content. The edit belongs
+   * in the buffer (and its draft + autosave), not a disk write: the on-disk
+   * file may be older, and writing it would race the editor and discard
+   * unsaved typing. A note previewed without an open buffer falls back to the
+   * host command, which edits the file under the version guard.
+   */
+  toggleTask: async (vaultId, path, line, checked) => {
+    const buffer = get().buffers[path];
+    if (!buffer) {
+      await ipc.toggleTask(vaultId, path, line, checked);
+      return;
+    }
+    if (buffer.readOnly) {
+      throw new Error('This file cannot be edited.');
+    }
+    const lines = buffer.content.split('\n');
+    const index = line - 1;
+    const target = index >= 0 ? lines[index] : undefined;
+    if (target === undefined) {
+      throw new Error('Task lines are numbered from 1.');
+    }
+    const replaced = toggleTaskMarker(target, checked);
+    if (replaced === null) {
+      throw new Error('That line is not a task list item any more.');
+    }
+    lines[index] = replaced;
+    get().setContent(vaultId, path, lines.join('\n'));
   },
 
   save: async (vaultId, path, options) => {

@@ -65,7 +65,8 @@ cargo bench -p nb-core
 Before a change is ready, run `pnpm check`, the Rust format/clippy/test
 commands, and the Playwright suite when the change touches the desktop UI,
 preview, accessibility, or security boundaries. `scripts/check-all.sh` runs
-the repository's full quality gates.
+the local lint, typecheck, unit-test, Rust, and (when installed) supply-chain
+gates; the Playwright suite and generated-artifact drift checks are separate.
 
 Build and generated-artifact commands:
 
@@ -107,7 +108,7 @@ inputs change and verify there is no unintended diff.
   never enter the webview. Network requests go through the Rust gateway, which
   pins the configured host, restricts method/headers, substitutes credentials,
   and refuses redirects.
-- **Keep policy-bearing files protected.** `.notebrowse/` and
+- **Keep policy-bearing files protected.** `.notebrowse/`, `_note.css`, and
   `_note.tailwind.css` require a prompt even in full-vault mode. MCP is
   read-only unless explicitly enabled outside the vault, and it must never
   write `.notebrowse/`.

@@ -67,9 +67,24 @@ All notable changes to NoteBrowse are recorded here. The format follows
   security spec file, not `e2e/security/server.mjs`. Loading the fixture server
   as a test started a second harness and failed the browser suite with
   `EADDRINUSE` on port 1427.
+- Preview task checkboxes now edit the open buffer and its draft instead of
+  writing older on-disk text, so unsaved typing is not discarded. The host
+  command is draft-aware as well and only clears a saved draft when no newer
+  keystroke has replaced it.
+- Filesystem, index, keychain, rendering, and change-set commands run off the
+  main thread, and index queries use a dedicated read-only WAL connection so
+  searches never wait behind a full scan.
+- `trust_grant` reports the effective trust level for the granted scope rather
+  than the vault root's level.
+- A top-level error boundary reports render failures with a recovery screen
+  instead of leaving a blank window.
+- CI now verifies that generated TypeScript IPC types match their Rust source.
 
 ### Security
 
+- Folder `_note.css` stylesheets now force a confirmation in every agent mode,
+  like `_note.tailwind.css`, because both can change how notes and diffs are
+  displayed.
 - All filesystem access goes through one path validator that rejects `..`,
   absolute paths, drive letters, UNC prefixes, NUL bytes, Windows reserved
   names, trailing dots and spaces, and symlinks leaving the vault.

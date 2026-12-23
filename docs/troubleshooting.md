@@ -46,10 +46,11 @@ Check the permission mode in the assistant panel. In **Read only** nothing
 applies. In **Ask before edits** — the default — every change shows a card
 first.
 
-Two paths always ask, in every mode including Full vault: anything under
-`.notebrowse/`, and any `_note.tailwind.css`. That is not a bug. The first
-changes how NoteBrowse behaves; the second changes how the diff you are
-reviewing is displayed.
+Two kinds of path always ask, in every mode including Full vault: anything
+under `.notebrowse/`, and any folder stylesheet (`_note.css` or
+`_note.tailwind.css`). That is not a bug. The first changes how NoteBrowse
+behaves; the second changes how notes, including the diff you are reviewing,
+are displayed.
 
 If a refusal says the mode is the reason, no button will override it — change
 the mode.

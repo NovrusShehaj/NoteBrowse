@@ -39,6 +39,10 @@ struct ProgressEvent {
 
 pub struct IndexService {
     pub index: Arc<Mutex<Index>>,
+    /// A dedicated read-only connection for UI queries. SQLite WAL lets this
+    /// read while the indexer thread writes, so a search never queues behind
+    /// the write lock held across a full scan.
+    reader: Option<Arc<Mutex<Index>>>,
     jobs: Sender<Job>,
     /// True once a full scan has finished at least once, so callers can tell
     /// "no results" from "not indexed yet".
@@ -58,6 +62,9 @@ impl IndexService {
         if rebuilt {
             tracing::info!(vault = %vault_id, "search index was unusable and has been recreated");
         }
+        // Opened after the schema exists; falls back to the writer lock if the
+        // database cannot be opened read-only for any reason.
+        let reader = Index::open_read_only(&db_path).map(|r| Arc::new(Mutex::new(r)));
         let index = Arc::new(Mutex::new(index));
         let ready = Arc::new(AtomicBool::new(false));
 
@@ -124,6 +131,7 @@ impl IndexService {
 
         let service = Self {
             index,
+            reader,
             jobs: tx,
             ready,
         };
@@ -143,12 +151,17 @@ impl IndexService {
         self.ready.load(Ordering::SeqCst)
     }
 
-    /// Run a query. Held only for the duration of the closure so a slow caller
-    /// cannot stall indexing.
+    /// Run a read query. Queries go through the read-only connection when it
+    /// is available, so the indexer's write lock is never held across a scan
+    /// while the UI waits for a search or quick-open result.
     pub fn with<T>(
         &self,
         f: impl FnOnce(&Index) -> Result<T, nb_core::index::IndexError>,
     ) -> CommandResult<T> {
+        if let Some(reader) = &self.reader {
+            let guard = reader.lock().expect("index reader poisoned");
+            return Ok(f(&guard)?);
+        }
         let guard = self.index.lock().expect("index poisoned");
         Ok(f(&guard)?)
     }

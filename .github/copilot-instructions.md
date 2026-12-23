@@ -34,8 +34,8 @@ that uses the same vault core.
 
 ## Toolchain and commands
 
-Use Node 22, pnpm 11.20.0, and stable Rust from `rust-toolchain.toml` with
-`rustfmt` and `clippy`.
+Use Node 22, pnpm 11.20.0, and Rust 1.100.1 (pinned in `rust-toolchain.toml`)
+with `rustfmt` and `clippy`.
 
 ```bash
 pnpm install
@@ -64,9 +64,11 @@ cargo bench -p nb-core
 
 Before a change is ready, run `pnpm check`, the Rust format/clippy/test
 commands, and the Playwright suite when the change touches the desktop UI,
-preview, accessibility, or security boundaries. `scripts/check-all.sh` runs
-the local lint, typecheck, unit-test, Rust, and (when installed) supply-chain
-gates; the Playwright suite and generated-artifact drift checks are separate.
+preview, accessibility, or security boundaries. `pnpm check:all` (or
+`scripts/check-all.sh`, a wrapper for the same Node script) runs the local
+lint, typecheck, version, unit-test, Rust, and (when installed) supply-chain
+gates on any platform; the Playwright suite and generated-artifact drift
+checks are separate.
 
 Build and generated-artifact commands:
 

@@ -2,11 +2,11 @@
 
 ## Toolchain
 
-| Tool | Version                                                        |
-| ---- | -------------------------------------------------------------- |
-| Node | 22                                                             |
-| pnpm | 11.20.0 (via `packageManager` in `package.json`)               |
-| Rust | stable, per `rust-toolchain.toml`, with `rustfmt` and `clippy` |
+| Tool | Version                                                                |
+| ---- | ---------------------------------------------------------------------- |
+| Node | 22                                                                     |
+| pnpm | 11.20.0 (via `packageManager` in `package.json`)                       |
+| Rust | 1.100.1 (pinned in `rust-toolchain.toml`), with `rustfmt` and `clippy` |
 
 Tauri needs platform dependencies. On Debian or Ubuntu:
 
@@ -42,7 +42,12 @@ pnpm --filter @notebrowse/desktop exec playwright test
 ```
 
 `pnpm check` is `prettier --check`, `eslint`, `tsc --noEmit` across every
-workspace package, and `vitest run`.
+workspace package, `scripts/check-versions.mjs`, and `vitest run`.
+
+`pnpm check:all` runs the whole local CI set in one cross-platform command:
+`pnpm check`, `cargo fmt --check`, `cargo clippy`, `cargo test`, a benchmark
+compile, and `cargo deny check` when `cargo-deny` is installed. The Playwright
+suite is separate.
 
 ## The test suites
 
@@ -103,9 +108,13 @@ Tauri resolves the `externalBin` entry by appending the target triple, so the
 sidecar must be at `apps/desktop/src-tauri/binaries/notebrowse-mcp-<triple>`.
 The script derives the triple from `rustc -vV` rather than having it typed.
 
-Releases are cut by pushing a `v*` tag, which runs `.github/workflows/release.yml`:
-the quality gates, then a bundle per platform into a draft release. The workflow
-checks the tag against `tauri.conf.json`'s version and fails if they disagree.
+Releases are cut by pushing a `v*` tag (or dispatching the workflow with an
+existing tag), which runs `.github/workflows/release.yml`: the full quality
+gates (including the browser suite, dependency audit, and generated-artifact
+drift checks), then a bundle per platform into a draft release. The workflow
+runs `scripts/check-versions.mjs --tag`, which checks the tag and every manifest
+(`package.json`, workspace packages, `Cargo.toml`, `tauri.conf.json`) agree on
+the version before anything is built.
 
 ## Platform notes
 
@@ -117,7 +126,10 @@ for a `.app`.
 
 **Windows.** The path tests cover reserved names and trailing dots on every
 platform, but rename semantics genuinely differ; CI runs the Rust suite on all
-three.
+three. If Smart App Control is enabled it can block unsigned build-script and
+test binaries executed from `target/` (`An Application Control policy has
+blocked this file`). Run the Rust gates from WSL, or disable Smart App Control
+for development; frontend commands are unaffected.
 
 **Linux.** Preview rendering goes through WebKitGTK. The Playwright security
 suite runs in Chromium by default, and on CI also in Playwright's WebKit

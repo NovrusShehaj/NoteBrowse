@@ -7,13 +7,15 @@
   "type": "module",
   "packageManager": "pnpm@11.20.0",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "pnpm --filter @notebrowse/desktop tauri dev",
     "dev:web": "pnpm --filter @notebrowse/desktop dev",
     "build": "pnpm -r build",
-    "check": "pnpm run fmt:check && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "check": "pnpm run fmt:check && pnpm run lint && pnpm run typecheck && pnpm run check:versions && pnpm run test",
+    "check:versions": "node scripts/check-versions.mjs",
+    "check:all": "node scripts/check-all.mjs",
     "fmt": "prettier --write .",
     "fmt:check": "prettier --check .",
     "lint": "eslint .",
@@ -24,7 +26,6 @@
     "test:rust": "cargo test --workspace",
     "test:dev": "bash scripts/test-and-dev.sh",
     "gen:types": "bash scripts/gen-types.sh",
-    "check:all": "bash scripts/check-all.sh",
     "prepare": "husky"
   },
   "devDependencies": {

@@ -3,8 +3,15 @@ name: CI
 on:
   push:
     branches: [main]
+    # Docs-only changes do not need the full cross-platform matrix.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -18,7 +25,7 @@ env:
 # Set the repository variable CI_RUNS_ON to the runner label (for example
 # `notebrowse-ubuntu`) to move them over; leave it unset to use GitHub-hosted
 # runners. Fork pull requests always stay on GitHub-hosted runners so untrusted
-# code is never executed on a self-hosted machine. See docs/self-hosted-runner.md.
+# code is never executed on a self-hosted machine.
 #
 # When CI_RUNS_ON is set, the matrix jobs default to Ubuntu only; set
 # CI_FULL_MATRIX=true to keep the macOS and Windows entries as well.
@@ -27,10 +34,11 @@ jobs:
   frontend:
     name: Frontend (lint, types, tests)
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -38,21 +46,25 @@ jobs:
       - run: pnpm fmt:check
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm check:versions
       - run: pnpm test
+      - run: pnpm --filter @notebrowse/desktop build
 
   rust:
     name: Rust (${{ matrix.os }})
     runs-on: ${{ (matrix.os == 'ubuntu-latest' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && vars.CI_RUNS_ON) || matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: ${{ (vars.CI_RUNS_ON == '' || vars.CI_FULL_MATRIX == 'true') && fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # The path rules differ per platform, so the vault boundary tests run on
       # all three rather than being trusted from one.
       - name: Install Linux system dependencies (GitHub-hosted)
@@ -76,30 +88,33 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
-      # Benchmarks are not run on CI hardware — the numbers would be noise —
+      # Benchmarks are not run on CI hardware - the numbers would be noise -
       # but they must keep compiling, or they quietly stop being maintained.
       - run: cargo bench -p nb-core --no-run
 
   build:
     name: Desktop build (${{ matrix.os }})
-    # Release-profile builds are expensive, especially on a single self-hosted
-    # runner; PRs still validate the frontend build and Rust compile in other
-    # jobs. Run them on main and manual dispatches.
+    # Release-profile builds on three operating systems are expensive. They
+    # run on main and manual dispatches; pull requests still get the frontend
+    # build, the Rust workspace compile in clippy/test, and the browser suite.
     if: github.event_name != 'pull_request'
     runs-on: ${{ (matrix.os == 'ubuntu-latest' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && vars.CI_RUNS_ON) || matrix.os }}
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         os: ${{ (vars.CI_RUNS_ON == '' || vars.CI_FULL_MATRIX == 'true') && fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install Linux system dependencies (GitHub-hosted)
         if: matrix.os == 'ubuntu-latest' && vars.CI_RUNS_ON == ''
         run: |
@@ -130,17 +145,20 @@ jobs:
         run: bash scripts/build-sidecar.sh
 
   browser-suite:
-    name: Browser suites — sandbox, Tailwind, accessibility (NB-024, NB-030, NB-071)
+    name: Browser suites (sandbox, Tailwind, accessibility)
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # `pnpm gen:types` compiles the Tauri host with the `ts` feature, so this
       # job needs the same Linux system libraries as the Rust job.
       - name: Install Linux system dependencies (GitHub-hosted)
@@ -189,7 +207,7 @@ jobs:
         env:
           NB_WEBKIT: '1'
         run: pnpm --filter @notebrowse/desktop exec playwright test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-report
@@ -198,10 +216,13 @@ jobs:
   supply-chain:
     name: Dependency audit
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.100.1
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
           tool: cargo-deny
       - run: cargo deny check

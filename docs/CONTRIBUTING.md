@@ -2,11 +2,11 @@
 
 ## Setup
 
-| Tool | Version                                                        |
-| ---- | -------------------------------------------------------------- |
-| Node | 22                                                             |
-| pnpm | 11.20.0 (see `packageManager` in the root `package.json`)      |
-| Rust | stable, per `rust-toolchain.toml`, with `rustfmt` and `clippy` |
+| Tool | Version                                                               |
+| ---- | --------------------------------------------------------------------- |
+| Node | 22                                                                    |
+| pnpm | 11.20.0 (see `packageManager` in the root `package.json`)             |
+| Rust | 1.100.1, pinned in `rust-toolchain.toml`, with `rustfmt` and `clippy` |
 
 ```bash
 pnpm install
@@ -26,9 +26,16 @@ cargo test --workspace
 pnpm --filter @notebrowse/desktop exec playwright test
 ```
 
-`scripts/check-all.sh` runs the local format, lint, typecheck, unit-test,
-Rust, and (when installed) `cargo-deny` gates. The Playwright suite and the
-generated-artifact drift checks are separate and run in CI.
+`pnpm check:all` runs the local format, lint, typecheck, version, unit-test,
+Rust, and (when installed) `cargo-deny` gates on any platform.
+`scripts/check-all.sh` is a thin wrapper for the same command. The Playwright
+suite and the generated-artifact drift checks are separate and run in CI.
+
+On Windows, Smart App Control can block unsigned build-script and test
+binaries executed from `target/`. If cargo fails with
+`An Application Control policy has blocked this file`, run the Rust gates from
+WSL or disable Smart App Control for development; frontend commands are
+unaffected.
 
 ## Conventions
 

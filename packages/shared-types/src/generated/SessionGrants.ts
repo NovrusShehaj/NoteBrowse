@@ -15,7 +15,8 @@ export type SessionGrants = {
    */
   files: Array<string>;
   /**
-   * Shell is opt-in per session and is never enabled by default or inherited.
+   * Reserved for a future shell tool: off by default and never inherited.
+   * No shell tool is registered in the built-in assistant or MCP server.
    */
   shellEnabled: boolean;
 };

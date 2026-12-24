@@ -75,41 +75,37 @@ pub fn scan(html: &str) -> HtmlScanResult {
 
     let _ = rewrite_str(
         html,
-        RewriteStrSettings {
-            element_content_handlers: vec![
-                element!("script", |_| {
-                    found_scripts.set(true);
-                    Ok(())
-                }),
-                element!("*", |el| {
-                    for attr in el.attributes() {
-                        let name = attr.name();
-                        if name.starts_with("on") && name.len() > 2 {
-                            found_scripts.set(true);
-                        }
-                        let v = attr.value();
-                        let vl = v.trim().to_ascii_lowercase();
-                        if vl.starts_with("http://") || vl.starts_with("https://") {
-                            found_external.set(true);
-                        }
-                        if vl.starts_with("javascript:") {
-                            found_scripts.set(true);
-                        }
+        RewriteStrSettings::new()
+            .append_element_content_handler(element!("script", |_| {
+                found_scripts.set(true);
+                Ok(())
+            }))
+            .append_element_content_handler(element!("*", |el| {
+                for attr in el.attributes() {
+                    let name = attr.name();
+                    if name.starts_with("on") && name.len() > 2 {
+                        found_scripts.set(true);
                     }
-                    Ok(())
-                }),
-                element!("meta[name='notebrowse-styles']", |el| {
-                    if el
-                        .get_attribute("content")
-                        .is_some_and(|c| c.trim().eq_ignore_ascii_case("off"))
-                    {
-                        styles_off.set(true);
+                    let v = attr.value();
+                    let vl = v.trim().to_ascii_lowercase();
+                    if vl.starts_with("http://") || vl.starts_with("https://") {
+                        found_external.set(true);
                     }
-                    Ok(())
-                }),
-            ],
-            ..RewriteStrSettings::new()
-        },
+                    if vl.starts_with("javascript:") {
+                        found_scripts.set(true);
+                    }
+                }
+                Ok(())
+            }))
+            .append_element_content_handler(element!("meta[name='notebrowse-styles']", |el| {
+                if el
+                    .get_attribute("content")
+                    .is_some_and(|c| c.trim().eq_ignore_ascii_case("off"))
+                {
+                    styles_off.set(true);
+                }
+                Ok(())
+            })),
     );
 
     result.has_scripts = found_scripts.get();
@@ -166,117 +162,116 @@ pub fn rewrite(html: &str, opts: &HtmlRewriteOptions<'_>) -> (String, HtmlScanRe
     let base_stripped = std::cell::Cell::new(false);
     let csp_stripped = std::cell::Cell::new(false);
 
-    let settings = Settings {
-        element_content_handlers: vec![
-            // Inject into <head> as early as possible.
-            element!("head", |el| {
-                if !head_injected.get() {
-                    el.prepend(&injected_head, ContentType::Html);
-                    head_injected.set(true);
-                }
-                Ok(())
-            }),
-            // Fallback for documents with no <head>: inject before <body>.
-            element!("body", |el| {
-                if !head_injected.get() {
-                    el.before(&injected_head, ContentType::Html);
-                    head_injected.set(true);
-                }
-                Ok(())
-            }),
-            // Author <base> is always removed: ours is the only one, and an
-            // author base could point at file:// or an external origin.
-            element!("base", |el| {
+    let settings = Settings::new()
+        // Inject into <head> as early as possible.
+        .append_element_content_handler(element!("head", |el| {
+            if !head_injected.get() {
+                el.prepend(&injected_head, ContentType::Html);
+                head_injected.set(true);
+            }
+            Ok(())
+        }))
+        // Fallback for documents with no <head>: inject before <body>.
+        .append_element_content_handler(element!("body", |el| {
+            if !head_injected.get() {
+                el.before(&injected_head, ContentType::Html);
+                head_injected.set(true);
+            }
+            Ok(())
+        }))
+        // Author <base> is always removed: ours is the only one, and an
+        // author base could point at file:// or an external origin.
+        .append_element_content_handler(element!("base", |el| {
+            el.remove();
+            base_stripped.set(true);
+            Ok(())
+        }))
+        // Author CSP meta is removed; the served header is authoritative.
+        .append_element_content_handler(element!("meta", |el| {
+            if el
+                .get_attribute("http-equiv")
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("content-security-policy"))
+            {
                 el.remove();
-                base_stripped.set(true);
-                Ok(())
-            }),
-            // Author CSP meta is removed; the served header is authoritative.
-            element!("meta", |el| {
-                if el
-                    .get_attribute("http-equiv")
-                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("content-security-policy"))
-                {
-                    el.remove();
-                    csp_stripped.set(true);
+                csp_stripped.set(true);
+            }
+            // A refresh meta is a navigation primitive; drop it.
+            if el
+                .get_attribute("http-equiv")
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("refresh"))
+            {
+                el.remove();
+            }
+            Ok(())
+        }))
+        // External links become host-mediated. Anchors that target a new
+        // browsing context lose the target, since popups are blocked anyway
+        // and a dead click is worse than an in-place one.
+        .append_element_content_handler(element!("a[href]", |el| {
+            if let Some(href) = el.get_attribute("href") {
+                if crate::notes::links::is_dangerous_scheme(&href) {
+                    el.set_attribute("href", "#")?;
+                    el.set_attribute("data-nb-blocked", "dangerous-scheme")?;
+                } else if crate::notes::links::is_external(&href) {
+                    el.set_attribute("href", &external_url(&href))?;
+                    el.set_attribute("data-nb-external", "true")?;
+                    el.set_attribute("rel", "noopener noreferrer nofollow")?;
                 }
-                // A refresh meta is a navigation primitive; drop it.
-                if el
-                    .get_attribute("http-equiv")
-                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("refresh"))
-                {
-                    el.remove();
+            }
+            if el.has_attribute("target") {
+                el.remove_attribute("target");
+            }
+            if el.has_attribute("download") {
+                el.remove_attribute("download");
+            }
+            Ok(())
+        }))
+        // Forms may only post back into the vault; the CSP `form-action`
+        // covers this too, but removing the target is clearer to the author.
+        .append_element_content_handler(element!("form", |el| {
+            if let Some(action) = el.get_attribute("action") {
+                if crate::notes::links::is_external(&action) {
+                    el.set_attribute("action", "/__nb/blocked")?;
+                    el.set_attribute("data-nb-blocked", "external-form")?;
                 }
-                Ok(())
-            }),
-            // External links become host-mediated. Anchors that target a new
-            // browsing context lose the target, since popups are blocked anyway
-            // and a dead click is worse than an in-place one.
-            element!("a[href]", |el| {
-                if let Some(href) = el.get_attribute("href") {
-                    if crate::notes::links::is_dangerous_scheme(&href) {
-                        el.set_attribute("href", "#")?;
-                        el.set_attribute("data-nb-blocked", "dangerous-scheme")?;
-                    } else if crate::notes::links::is_external(&href) {
-                        el.set_attribute("href", &external_url(&href))?;
-                        el.set_attribute("data-nb-external", "true")?;
-                        el.set_attribute("rel", "noopener noreferrer nofollow")?;
-                    }
-                }
-                if el.has_attribute("target") {
-                    el.remove_attribute("target");
-                }
-                if el.has_attribute("download") {
-                    el.remove_attribute("download");
-                }
-                Ok(())
-            }),
-            // Forms may only post back into the vault; the CSP `form-action`
-            // covers this too, but removing the target is clearer to the author.
-            element!("form", |el| {
-                if let Some(action) = el.get_attribute("action") {
-                    if crate::notes::links::is_external(&action) {
-                        el.set_attribute("action", "/__nb/blocked")?;
-                        el.set_attribute("data-nb-blocked", "external-form")?;
-                    }
-                }
-                if el.has_attribute("target") {
-                    el.remove_attribute("target");
-                }
-                Ok(())
-            }),
-            // Nested frames are denied by CSP; remove them so the note does not
-            // silently show an empty box.
-            element!("iframe, frame, frameset, object, embed, portal", |el| {
+            }
+            if el.has_attribute("target") {
+                el.remove_attribute("target");
+            }
+            Ok(())
+        }))
+        // Nested frames are denied by CSP; remove them so the note does not
+        // silently show an empty box.
+        .append_element_content_handler(element!(
+            "iframe, frame, frameset, object, embed, portal",
+            |el| {
                 el.remove();
                 Ok(())
-            }),
-            // In Static mode, neutralise scripting in the markup as well. The
-            // CSP already blocks execution; this makes the intent visible in
-            // devtools and protects against a CSP that fails to apply.
-            element!("script", |el| {
-                if static_mode {
-                    el.remove();
+            }
+        ))
+        // In Static mode, neutralise scripting in the markup as well. The
+        // CSP already blocks execution; this makes the intent visible in
+        // devtools and protects against a CSP that fails to apply.
+        .append_element_content_handler(element!("script", |el| {
+            if static_mode {
+                el.remove();
+            }
+            Ok(())
+        }))
+        .append_element_content_handler(element!("*", |el| {
+            if static_mode {
+                let handlers: Vec<String> = el
+                    .attributes()
+                    .iter()
+                    .map(|a| a.name())
+                    .filter(|n| n.starts_with("on") && n.len() > 2)
+                    .collect();
+                for name in handlers {
+                    el.remove_attribute(&name);
                 }
-                Ok(())
-            }),
-            element!("*", |el| {
-                if static_mode {
-                    let handlers: Vec<String> = el
-                        .attributes()
-                        .iter()
-                        .map(|a| a.name())
-                        .filter(|n| n.starts_with("on") && n.len() > 2)
-                        .collect();
-                    for name in handlers {
-                        el.remove_attribute(&name);
-                    }
-                }
-                Ok(())
-            }),
-        ],
-        ..Settings::new()
-    };
+            }
+            Ok(())
+        }));
 
     let out = match rewrite_str(html, settings) {
         Ok(s) => s,
@@ -343,9 +338,10 @@ pub fn extract_for_index(html: &str) -> HtmlExtract {
 
     let _ = rewrite_str(
         html,
-        RewriteStrSettings {
-            element_content_handlers: vec![
-                element!("script, style, noscript, template", move |el| {
+        RewriteStrSettings::new()
+            .append_element_content_handler(element!(
+                "script, style, noscript, template",
+                move |el| {
                     sd.set(sd.get() + 1);
                     let sd_inner = std::rc::Rc::clone(&sd);
                     let handler: EndTagHandler = Box::new(move |_| {
@@ -354,46 +350,48 @@ pub fn extract_for_index(html: &str) -> HtmlExtract {
                     });
                     let _ = el.on_end_tag(handler);
                     Ok(())
-                }),
-                element!("a[href], img[src], link[href]", move |el| {
-                    if let Some(href) = el.get_attribute("href").or_else(|| el.get_attribute("src"))
-                    {
-                        l.borrow_mut().push(href);
-                    }
-                    Ok(())
-                }),
-                element!("meta[name='tags'], meta[name='keywords']", move |el| {
+                }
+            ))
+            .append_element_content_handler(element!("a[href], img[src], link[href]", move |el| {
+                if let Some(href) = el.get_attribute("href").or_else(|| el.get_attribute("src")) {
+                    l.borrow_mut().push(href);
+                }
+                Ok(())
+            }))
+            .append_element_content_handler(element!(
+                "meta[name='tags'], meta[name='keywords']",
+                move |el| {
                     if let Some(c) = el.get_attribute("content") {
                         for t in c.split([',', ' ']).map(str::trim).filter(|s| !s.is_empty()) {
                             g.borrow_mut().push(t.trim_start_matches('#').to_string());
                         }
                     }
                     Ok(())
-                }),
-                element!("h1, h2, h3, h4, h5, h6", move |el| {
-                    let level = el
-                        .tag_name()
-                        .chars()
-                        .nth(1)
-                        .and_then(|c| c.to_digit(10))
-                        .unwrap_or(1) as u8;
-                    *hb.borrow_mut() = Some((level, String::new()));
-                    let hb_inner = std::rc::Rc::clone(&hb);
-                    let h_inner = std::rc::Rc::clone(&h);
-                    let handler: EndTagHandler = Box::new(move |_| {
-                        if let Some((lvl, txt)) = hb_inner.borrow_mut().take() {
-                            let txt = txt.split_whitespace().collect::<Vec<_>>().join(" ");
-                            if !txt.is_empty() {
-                                h_inner.borrow_mut().push((lvl, txt));
-                            }
+                }
+            ))
+            .append_element_content_handler(element!("h1, h2, h3, h4, h5, h6", move |el| {
+                let level = el
+                    .tag_name()
+                    .chars()
+                    .nth(1)
+                    .and_then(|c| c.to_digit(10))
+                    .unwrap_or(1) as u8;
+                *hb.borrow_mut() = Some((level, String::new()));
+                let hb_inner = std::rc::Rc::clone(&hb);
+                let h_inner = std::rc::Rc::clone(&h);
+                let handler: EndTagHandler = Box::new(move |_| {
+                    if let Some((lvl, txt)) = hb_inner.borrow_mut().take() {
+                        let txt = txt.split_whitespace().collect::<Vec<_>>().join(" ");
+                        if !txt.is_empty() {
+                            h_inner.borrow_mut().push((lvl, txt));
                         }
-                        Ok(())
-                    });
-                    let _ = el.on_end_tag(handler);
+                    }
                     Ok(())
-                }),
-            ],
-            document_content_handlers: vec![lol_html::doc_text!(move |chunk| {
+                });
+                let _ = el.on_end_tag(handler);
+                Ok(())
+            }))
+            .append_document_content_handler(lol_html::doc_text!(move |chunk| {
                 if sd2.get() == 0 {
                     let s = chunk.as_str();
                     t.borrow_mut().push_str(s);
@@ -402,9 +400,7 @@ pub fn extract_for_index(html: &str) -> HtmlExtract {
                     }
                 }
                 Ok(())
-            })],
-            ..RewriteStrSettings::new()
-        },
+            })),
     );
 
     let raw_text = text.borrow().clone();

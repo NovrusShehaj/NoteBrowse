@@ -438,13 +438,13 @@ fn scripts(html: &str) -> Vec<Option<String>> {
     let f = std::rc::Rc::clone(&found);
     let _ = lol_html::rewrite_str(
         html,
-        lol_html::RewriteStrSettings {
-            element_content_handlers: vec![lol_html::element!("script", move |el| {
+        lol_html::RewriteStrSettings::new().append_element_content_handler(lol_html::element!(
+            "script",
+            move |el| {
                 f.borrow_mut().push(el.get_attribute("src"));
                 Ok(())
-            })],
-            ..lol_html::RewriteStrSettings::new()
-        },
+            }
+        )),
     );
     let out = found.borrow().clone();
     out

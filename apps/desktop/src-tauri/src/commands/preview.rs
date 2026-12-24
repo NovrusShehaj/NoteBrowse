@@ -206,7 +206,8 @@ pub async fn note_toggle_task(
                     Some(&vault.journal),
                 )
             })?;
-            vault.set_draft(note.rel(), None);
+            // No draft existed when the toggle started; a draft created while
+            // the write ran is newer unsaved typing and must not be cleared.
         }
         None => vault.set_draft(note.rel(), Some(content)),
     }

@@ -34,7 +34,7 @@ is useful when you want a scratch vault to have a scratch index.
 Run these quality gates before a commit:
 
 ```bash
-pnpm check                                          # format, lint, typecheck, unit tests
+pnpm check                                          # format, lint, typecheck, versions, unit tests
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

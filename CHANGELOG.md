@@ -42,6 +42,32 @@ All notable changes to NoteBrowse are recorded here. The format follows
   registry with conflict detection, three themes including high contrast, and an
   axe suite over the real application DOM.
 
+### Changed
+
+- Ubuntu CI and release jobs can run on a self-hosted Ubuntu runner selected by
+  the `CI_RUNS_ON` repository variable, with fork pull requests kept on
+  GitHub-hosted runners and a Linux-only matrix by default while hosted billing
+  is unavailable. Linux system dependency steps check for preinstalled packages
+  instead of invoking `sudo` on self-hosted runners. See
+  [`docs/self-hosted-runner.md`](docs/self-hosted-runner.md).
+- Refreshed `Cargo.lock` and raised minimum versions for security-patched
+  dependencies: `ammonia` 4.2.7, `rusqlite` 0.41.1 (`libsqlite3-sys` 0.39.1),
+  `rmcp` 3.17.0 (with the `ServerInfo` → `ServerConfig` rename), `rustls`
+  0.23.49, `rustls-webpki` 0.103.17, `tokio` 1.55.0, `serde_json` 1.0.157,
+  `url` 2.5.9, `cookie` 0.18.4, and `webpki-root-certs` 1.0.12. This clears all
+  current RustSec advisories.
+- Removed the stale `cargo-deny` advisory ignore list; `advisory-not-detected`
+  warnings showed every entry no longer matched a crate. Any future exception
+  must name a specific non-vulnerability advisory and the crate that pulls it
+  in.
+
+### Fixed
+
+- Fixed the WebKit Playwright project's `testMatch` regex so it only loads the
+  security spec file, not `e2e/security/server.mjs`. Loading the fixture server
+  as a test started a second harness and failed the browser suite with
+  `EADDRINUSE` on port 1427.
+
 ### Security
 
 - All filesystem access goes through one path validator that rejects `..`,

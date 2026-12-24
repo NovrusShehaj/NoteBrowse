@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::vault::ignore::{NOTE_CSS, NOTE_TAILWIND_CSS};
+use crate::vault::io::hex_lower;
 use crate::vault::path::{VaultPath, VaultRoot};
 
 /// Directive that stops inheritance of ancestor `_note.css` files. Must appear
@@ -139,7 +140,7 @@ pub fn resolve(
         hasher.update(extra.as_bytes());
     }
 
-    let hash = format!("{:x}", hasher.finalize())[..32].to_string();
+    let hash = hex_lower(hasher.finalize().as_slice())[..32].to_string();
     StyleCascade {
         tailwind_entry,
         css_files,

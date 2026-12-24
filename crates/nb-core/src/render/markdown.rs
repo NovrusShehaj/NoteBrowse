@@ -463,13 +463,14 @@ fn highlight_code_blocks<'a>(root: &'a AstNode<'a>) {
             Some(gen.finalize())
         });
         let Some(inner) = highlighted else { return };
-        ast.value = NodeValue::HtmlBlock(comrak::nodes::NodeHtmlBlock {
-            block_type: 6,
-            literal: format!(
-                "<pre class=\"nb-code\" data-lang=\"{lang}\"><code class=\"language-{lang}\">{inner}</code></pre>\n",
-                lang = escape_html(&lang)
-            ),
-        });
+        // `NodeHtmlBlock` is `#[non_exhaustive]`, so build it and mutate its
+        // public fields rather than using a struct expression.
+        let mut block = comrak::nodes::NodeHtmlBlock::new(format!(
+            "<pre class=\"nb-code\" data-lang=\"{lang}\"><code class=\"language-{lang}\">{inner}</code></pre>\n",
+            lang = escape_html(&lang)
+        ));
+        block.block_type = 6;
+        ast.value = NodeValue::HtmlBlock(block);
     });
 }
 

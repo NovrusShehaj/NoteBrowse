@@ -78,6 +78,39 @@ describe('tabs and buffers', () => {
     const buffer = useTabs.getState().buffers['a.md'];
     expect(buffer?.saved).toBe('hello world');
     expect(useTabs.getState().isDirty('a.md')).toBe(false);
+    expect(ipc.clearDraft).toHaveBeenCalledWith(VAULT, 'a.md');
+  });
+
+  it('keeps the crash draft when typing lands during a save', async () => {
+    vi.useFakeTimers();
+    useSettings.setState({ settings: { ...DEFAULT_SETTINGS, autosaveMs: 0 }, loaded: true });
+    vi.mocked(ipc.readText).mockResolvedValue(file('a.md', 'hello'));
+    await useTabs.getState().openFile(VAULT, 'a.md');
+    useTabs.getState().setContent(VAULT, 'a.md', 'being saved');
+
+    let resolveWrite: ((value: FileVersion) => void) | undefined;
+    vi.mocked(ipc.writeText).mockImplementation(
+      () =>
+        new Promise<FileVersion>((resolve) => {
+          resolveWrite = resolve;
+        }),
+    );
+    const saving = useTabs.getState().save(VAULT, 'a.md');
+
+    // The keystroke races the in-flight write; its crash net must survive.
+    useTabs.getState().setContent(VAULT, 'a.md', 'typed during save');
+    resolveWrite?.(version('h2'));
+    await saving;
+
+    expect(ipc.clearDraft).not.toHaveBeenCalled();
+    const buffer = useTabs.getState().buffers['a.md'];
+    expect(buffer?.content).toBe('typed during save');
+    expect(buffer?.saved).toBe('being saved');
+    expect(useTabs.getState().isDirty('a.md')).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ipc.saveDraft).toHaveBeenCalledWith(VAULT, 'a.md', 'typed during save', 'h2');
+    vi.useRealTimers();
   });
 
   it('raises a conflict rather than losing the edit when the host refuses', async () => {

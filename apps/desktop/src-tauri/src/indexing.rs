@@ -11,7 +11,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 use tauri::{AppHandle, Emitter};
 
@@ -42,7 +42,13 @@ pub struct IndexService {
     /// A dedicated read-only connection for UI queries. SQLite WAL lets this
     /// read while the indexer thread writes, so a search never queues behind
     /// the write lock held across a full scan.
-    reader: Option<Arc<Mutex<Index>>>,
+    ///
+    /// Opened lazily and retried: on the very first open of a vault the WAL
+    /// sidecar files may not exist yet, and a read-only connection cannot
+    /// create them. A query that arrives before the reader can open simply
+    /// uses the writer lock; the next query tries again.
+    reader: RwLock<Option<Arc<Mutex<Index>>>>,
+    db_path: std::path::PathBuf,
     jobs: Sender<Job>,
     /// True once a full scan has finished at least once, so callers can tell
     /// "no results" from "not indexed yet".
@@ -62,9 +68,6 @@ impl IndexService {
         if rebuilt {
             tracing::info!(vault = %vault_id, "search index was unusable and has been recreated");
         }
-        // Opened after the schema exists; falls back to the writer lock if the
-        // database cannot be opened read-only for any reason.
-        let reader = Index::open_read_only(&db_path).map(|r| Arc::new(Mutex::new(r)));
         let index = Arc::new(Mutex::new(index));
         let ready = Arc::new(AtomicBool::new(false));
 
@@ -131,7 +134,8 @@ impl IndexService {
 
         let service = Self {
             index,
-            reader,
+            reader: RwLock::new(None),
+            db_path,
             jobs: tx,
             ready,
         };
@@ -158,12 +162,33 @@ impl IndexService {
         &self,
         f: impl FnOnce(&Index) -> Result<T, nb_core::index::IndexError>,
     ) -> CommandResult<T> {
-        if let Some(reader) = &self.reader {
+        if let Some(reader) = self.reader() {
             let guard = reader.lock().expect("index reader poisoned");
             return Ok(f(&guard)?);
         }
         let guard = self.index.lock().expect("index poisoned");
         Ok(f(&guard)?)
+    }
+
+    /// The shared read-only connection, opened on first use and retried on
+    /// later calls if the first attempt was too early for the WAL sidecars.
+    fn reader(&self) -> Option<Arc<Mutex<Index>>> {
+        if let Some(existing) = self.reader.read().expect("index reader poisoned").clone() {
+            return Some(existing);
+        }
+        let mut slot = self.reader.write().expect("index reader poisoned");
+        if let Some(existing) = slot.clone() {
+            return Some(existing);
+        }
+        let opened = Index::open_read_only(&self.db_path).map(|r| Arc::new(Mutex::new(r)));
+        if opened.is_none() {
+            tracing::debug!(
+                path = %self.db_path.display(),
+                "read-only index connection not available yet; using the writer lock"
+            );
+        }
+        *slot = opened.clone();
+        opened
     }
 }
 

@@ -332,7 +332,16 @@ export const useTabs = create<TabsStore>((set, get) => ({
           },
         };
       });
-      await ipc.clearDraft(vaultId, path).catch(() => undefined);
+      // A keystroke can land while the write is in flight. If it did, the
+      // buffer is dirty again: keep the crash-recovery draft as the net for
+      // that newer text and restart the autosave/draft timers this save
+      // cleared. Only a clean buffer may discard its draft.
+      const after = get().buffers[path];
+      if (after && after.content !== after.saved) {
+        get().setContent(vaultId, path, after.content);
+      } else if (after) {
+        await ipc.clearDraft(vaultId, path).catch(() => undefined);
+      }
     } catch (error) {
       set((s) => {
         const b = s.buffers[path];

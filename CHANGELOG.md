@@ -42,6 +42,15 @@ All notable changes to NoteBrowse are recorded here. The format follows
   registry with conflict detection, three themes including high contrast, and an
   axe suite over the real application DOM.
 
+### Changed
+
+- Ubuntu CI and release jobs can run on a self-hosted Ubuntu runner selected by
+  the `CI_RUNS_ON` repository variable, with fork pull requests kept on
+  GitHub-hosted runners and a Linux-only matrix by default while hosted billing
+  is unavailable. Linux system dependency steps check for preinstalled packages
+  instead of invoking `sudo` on self-hosted runners. See
+  [`docs/self-hosted-runner.md`](docs/self-hosted-runner.md).
+
 ### Security
 
 - All filesystem access goes through one path validator that rejects `..`,

@@ -122,7 +122,9 @@ three.
 **Linux.** Preview rendering goes through WebKitGTK. The Playwright security
 suite runs in Chromium by default, and on CI also in Playwright's WebKit
 engine (`NB_WEBKIT=1`). That proves CSP, sandbox attributes, and the sanitiser
-on a WebKit engine. It is not a packaged Tauri window.
+on a WebKit engine. It is not a packaged Tauri window. Ubuntu CI jobs can be
+moved onto a local self-hosted runner; see
+[self-hosted-runner.md](self-hosted-runner.md).
 
 ### macOS preview isolation checklist (NB-024)
 

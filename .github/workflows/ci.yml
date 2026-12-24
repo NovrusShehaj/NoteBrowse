@@ -14,10 +14,19 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
 
+# Ubuntu jobs can run on a self-hosted runner instead of GitHub-hosted minutes.
+# Set the repository variable CI_RUNS_ON to the runner label (for example
+# `notebrowse-ubuntu`) to move them over; leave it unset to use GitHub-hosted
+# runners. Fork pull requests always stay on GitHub-hosted runners so untrusted
+# code is never executed on a self-hosted machine. See docs/self-hosted-runner.md.
+#
+# When CI_RUNS_ON is set, the matrix jobs default to Ubuntu only; set
+# CI_FULL_MATRIX=true to keep the macOS and Windows entries as well.
+
 jobs:
   frontend:
     name: Frontend (lint, types, tests)
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -33,11 +42,11 @@ jobs:
 
   rust:
     name: Rust (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ (matrix.os == 'ubuntu-latest' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && vars.CI_RUNS_ON) || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ (vars.CI_RUNS_ON == '' || vars.CI_FULL_MATRIX == 'true') && fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -46,11 +55,24 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # The path rules differ per platform, so the vault boundary tests run on
       # all three rather than being trusted from one.
-      - name: Install Linux system dependencies
-        if: matrix.os == 'ubuntu-latest'
+      - name: Install Linux system dependencies (GitHub-hosted)
+        if: matrix.os == 'ubuntu-latest' && vars.CI_RUNS_ON == ''
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libglib2.0-dev
+      - name: Check Linux system dependencies (self-hosted)
+        if: matrix.os == 'ubuntu-latest' && vars.CI_RUNS_ON != ''
+        run: |
+          for pkg in webkit2gtk-4.1 gtk+-3.0 librsvg-2.0; do
+            pkg-config --exists "$pkg" || {
+              echo "::error::Missing $pkg. Install the Tauri Linux dependencies once on this runner (docs/self-hosted-runner.md)."
+              exit 1
+            }
+          done
+          command -v patchelf >/dev/null || {
+            echo "::error::Missing patchelf. Install the Tauri Linux dependencies once on this runner (docs/self-hosted-runner.md)."
+            exit 1
+          }
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
@@ -60,11 +82,15 @@ jobs:
 
   build:
     name: Desktop build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # Release-profile builds are expensive, especially on a single self-hosted
+    # runner; PRs still validate the frontend build and Rust compile in other
+    # jobs. Run them on main and manual dispatches.
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ (matrix.os == 'ubuntu-latest' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && vars.CI_RUNS_ON) || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ (vars.CI_RUNS_ON == '' || vars.CI_FULL_MATRIX == 'true') && fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -74,11 +100,24 @@ jobs:
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Install Linux system dependencies
-        if: matrix.os == 'ubuntu-latest'
+      - name: Install Linux system dependencies (GitHub-hosted)
+        if: matrix.os == 'ubuntu-latest' && vars.CI_RUNS_ON == ''
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libglib2.0-dev
+      - name: Check Linux system dependencies (self-hosted)
+        if: matrix.os == 'ubuntu-latest' && vars.CI_RUNS_ON != ''
+        run: |
+          for pkg in webkit2gtk-4.1 gtk+-3.0 librsvg-2.0; do
+            pkg-config --exists "$pkg" || {
+              echo "::error::Missing $pkg. Install the Tauri Linux dependencies once on this runner (docs/self-hosted-runner.md)."
+              exit 1
+            }
+          done
+          command -v patchelf >/dev/null || {
+            echo "::error::Missing patchelf. Install the Tauri Linux dependencies once on this runner (docs/self-hosted-runner.md)."
+            exit 1
+          }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @notebrowse/desktop build
       - run: cargo build --workspace --release
@@ -92,7 +131,7 @@ jobs:
 
   browser-suite:
     name: Browser suites — sandbox, Tailwind, accessibility (NB-024, NB-030, NB-071)
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -111,7 +150,12 @@ jobs:
       - run: cargo run -q -p nb-core --example preview_fixtures
       - run: git diff --exit-code -- apps/desktop/e2e/security/fixtures
       - run: pnpm --filter @notebrowse/desktop run build:e2e-worker
-      - run: pnpm --filter @notebrowse/desktop exec playwright install --with-deps chromium webkit
+      - name: Install Playwright browsers and dependencies (GitHub-hosted)
+        if: vars.CI_RUNS_ON == ''
+        run: pnpm --filter @notebrowse/desktop exec playwright install --with-deps chromium webkit
+      - name: Install Playwright browsers (self-hosted)
+        if: vars.CI_RUNS_ON != ''
+        run: pnpm --filter @notebrowse/desktop exec playwright install chromium webkit
       - name: Playwright (Chromium + WebKit security)
         env:
           NB_WEBKIT: '1'
@@ -124,7 +168,7 @@ jobs:
 
   supply-chain:
     name: Dependency audit
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

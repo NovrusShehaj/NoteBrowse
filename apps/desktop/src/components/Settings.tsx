@@ -433,7 +433,9 @@ function Keys(): React.JSX.Element {
                     aria-label={
                       isCapturing
                         ? `Press a shortcut for ${command.title}, or Escape to cancel`
-                        : `Change the shortcut for ${command.title}`
+                        : `Change the shortcut for ${command.title}: ${
+                            binding ? formatBinding(binding) : 'Unbound'
+                          }`
                     }
                   >
                     {isCapturing ? 'Press a key…' : binding ? formatBinding(binding) : 'Unbound'}

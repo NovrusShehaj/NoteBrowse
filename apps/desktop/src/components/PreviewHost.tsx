@@ -6,6 +6,7 @@ import * as ipc from '@/ipc/commands';
 import { describeError } from '@/ipc/error';
 import { toast } from '@/lib/toast';
 import { useSettings } from '@/stores/settings';
+import { useTabs } from '@/stores/tabs';
 
 /**
  * The messages a preview frame is allowed to send.
@@ -176,7 +177,10 @@ export function PreviewHost({
           }
           break;
         case 'nb:checkbox-toggle':
-          void ipc
+          // Go through the tabs store so an open buffer (and its unsaved
+          // edits) is updated instead of writing stale on-disk content.
+          void useTabs
+            .getState()
             .toggleTask(vaultId, path, message.line, message.checked)
             .catch((e: unknown) => toast.error(describeError(e)));
           break;

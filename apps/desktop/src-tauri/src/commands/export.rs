@@ -29,14 +29,9 @@ pub struct ExportedNote {
 }
 
 /// Render a note to standalone HTML. Writes nothing.
-#[tauri::command]
-pub fn export_note_html(
-    state: State<'_, AppState>,
-    vault_id: String,
-    path: String,
-) -> CommandResult<ExportedNote> {
-    let vault = state.vault(&vault_id)?;
-    let note = vault.root.resolve(&path)?;
+fn render_export_html(state: &AppState, vault_id: &str, path: &str) -> CommandResult<ExportedNote> {
+    let vault = state.vault(vault_id)?;
+    let note = vault.root.resolve(path)?;
     let file = read_text(&note)?;
 
     let resolver = crate::links::VaultLinkResolver::new(&vault);
@@ -87,6 +82,15 @@ pub fn export_note_html(
     })
 }
 
+#[tauri::command]
+pub async fn export_note_html(
+    state: State<'_, AppState>,
+    vault_id: String,
+    path: String,
+) -> CommandResult<ExportedNote> {
+    render_export_html(&state, &vault_id, &path)
+}
+
 /// Write an export to a path the user chose outside the vault.
 ///
 /// This is the one command that writes outside `VaultRoot`, and it is safe for
@@ -100,11 +104,11 @@ pub async fn export_note_to_file(
     vault_id: String,
     path: String,
 ) -> CommandResult<Option<String>> {
-    let exported = export_note_html(state, vault_id, path)?;
+    let exported = render_export_html(&state, &vault_id, &path)?;
 
     let chosen: Option<PathBuf> = {
         use tauri_plugin_dialog::DialogExt;
-        let (tx, rx) = std::sync::mpsc::channel();
+        let (tx, rx) = tokio::sync::oneshot::channel();
         app.dialog()
             .file()
             .set_file_name(&exported.suggested_name)
@@ -112,7 +116,7 @@ pub async fn export_note_to_file(
             .save_file(move |path| {
                 let _ = tx.send(path);
             });
-        rx.recv()
+        rx.await
             .map_err(|_| CommandError::internal("the save dialog closed unexpectedly"))?
             .and_then(|p| p.into_path().ok())
     };
@@ -120,7 +124,8 @@ pub async fn export_note_to_file(
     let Some(destination) = chosen else {
         return Ok(None);
     };
-    std::fs::write(&destination, exported.html.as_bytes())
+    tokio::fs::write(&destination, exported.html.as_bytes())
+        .await
         .map_err(|e| CommandError::new("io", format!("could not write the export: {e}")))?;
     Ok(Some(destination.to_string_lossy().into_owned()))
 }

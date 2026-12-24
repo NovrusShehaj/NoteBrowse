@@ -52,7 +52,7 @@ pub struct StyleRequest {
 /// part of the cache key, and a caller that could choose them could make two
 /// different stylesheets share one key.
 #[tauri::command]
-pub fn style_request(
+pub async fn style_request(
     state: State<'_, AppState>,
     vault_id: String,
     path: String,
@@ -145,7 +145,7 @@ fn collect_candidates(
 /// same path gate as everything else, so `@import "../../../../etc/passwd"` is
 /// refused here rather than in the worker's own logic.
 #[tauri::command]
-pub fn style_read_import(
+pub async fn style_read_import(
     state: State<'_, AppState>,
     vault_id: String,
     base_dir: String,
@@ -171,7 +171,7 @@ pub fn style_read_import(
 /// the key is validated as a bare hex string and the handler only ever asks for
 /// keys it computed itself.
 #[tauri::command]
-pub fn style_put_compiled(
+pub async fn style_put_compiled(
     state: State<'_, AppState>,
     hash: String,
     css: String,
@@ -190,7 +190,7 @@ pub fn style_put_compiled(
 
 /// Drop every compiled stylesheet. The "hard reload" action in the preview.
 #[tauri::command]
-pub fn style_clear_cache(state: State<'_, AppState>) -> CommandResult<()> {
+pub async fn style_clear_cache(state: State<'_, AppState>) -> CommandResult<()> {
     state.styles.clear();
     Ok(())
 }

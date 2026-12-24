@@ -43,7 +43,9 @@ filesystem through `VaultRoot::resolve`, and through nothing else. It rejects:
 - NUL bytes and control characters
 - Windows reserved names (`CON`, `NUL`, `AUX`, `COM1`, …), on every platform
 - trailing spaces and dots
-- symlinks whose target resolves outside the vault
+- symlinks: by default any symlinked component is refused outright
+  (`follow_symlinks: false`). If following is enabled, the canonical target
+  must still resolve under the vault root.
 
 After joining, both the root and the target are canonicalized and the result
 must still be under the root. Paths are normalized to forward slashes, NFC on
@@ -174,11 +176,13 @@ appear to start an authoritative section. The system prompt says that document
 content is data. That framing is a hint to the model; the control is the policy
 engine, and it holds whether or not the model is persuaded.
 
-`.notebrowse/` and any `_note.tailwind.css` force a prompt in **every** mode,
-including Full vault: one changes how NoteBrowse behaves, the other changes how
-the diff you are reviewing is displayed. Shell is a separate switch, off by
-default, per session, never inherited. Agents write text; binary writes are
-refused everywhere.
+`.notebrowse/` and any folder stylesheet (`_note.css` or `_note.tailwind.css`)
+force a prompt in **every** mode, including Full vault: one changes how
+NoteBrowse behaves, the other changes how notes - including the diff you are
+reviewing - are displayed. The policy engine also models a Shell capability and
+a per-session switch, both off by default and never inherited, but no shell
+tool is registered in the built-in assistant or the MCP server today.
+Agents write text; binary writes are refused everywhere.
 
 Every tool call, every applied change, and every refusal is appended to an audit
 log outside the vault, with credential-shaped strings redacted.

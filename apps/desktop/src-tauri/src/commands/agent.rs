@@ -89,7 +89,7 @@ fn validated_paths(vault: &OpenVault, paths: &[String]) -> CommandResult<Vec<Str
 /// Called before every tool run. The answer is advisory to the UI and binding
 /// on the host: `agent_apply_change_set` asks again.
 #[tauri::command]
-pub fn agent_authorize(
+pub async fn agent_authorize(
     state: State<'_, AppState>,
     request: AuthorizeRequest,
 ) -> CommandResult<Decision> {
@@ -128,7 +128,7 @@ pub fn agent_authorize(
 
 /// Re-read the vault and report what a proposal would do. Writes nothing.
 #[tauri::command]
-pub fn agent_validate_change_set(
+pub async fn agent_validate_change_set(
     state: State<'_, AppState>,
     vault_id: String,
     change_set: ChangeSet,
@@ -170,7 +170,7 @@ pub fn agent_validate_change_set(
 /// approval is refused, because approval is something the user gives, not
 /// something a caller asserts.
 #[tauri::command]
-pub fn agent_apply_change_set(
+pub async fn agent_apply_change_set(
     state: State<'_, AppState>,
     vault_id: String,
     change_set: ChangeSet,
@@ -253,7 +253,7 @@ pub fn agent_apply_change_set(
 
 /// Undo a change set NoteBrowse applied, from its snapshots.
 #[tauri::command]
-pub fn agent_undo_change_set(
+pub async fn agent_undo_change_set(
     state: State<'_, AppState>,
     vault_id: String,
     change_set_id: String,

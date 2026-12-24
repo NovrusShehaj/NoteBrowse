@@ -93,7 +93,7 @@ NoteBrowse repository for client configuration.
 
 /// Write `AGENTS.md` into a vault. Refuses to overwrite an existing one.
 #[tauri::command]
-pub fn vault_write_agents_md(
+pub async fn vault_write_agents_md(
     state: State<'_, AppState>,
     vault_id: String,
     overwrite: bool,
@@ -121,7 +121,10 @@ pub fn vault_write_agents_md(
 
 /// Whether the vault already has one, so the UI can offer the right thing.
 #[tauri::command]
-pub fn vault_has_agents_md(state: State<'_, AppState>, vault_id: String) -> CommandResult<bool> {
+pub async fn vault_has_agents_md(
+    state: State<'_, AppState>,
+    vault_id: String,
+) -> CommandResult<bool> {
     let vault = state.vault(&vault_id)?;
     Ok(vault.root.resolve(AGENTS_MD)?.abs().exists())
 }

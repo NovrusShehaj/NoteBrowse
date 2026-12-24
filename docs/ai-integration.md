@@ -77,12 +77,14 @@ Set in the assistant panel; the default is the second.
 | **Approved folders** | Changes inside folders you approved _this session_.          |
 | **Full vault**       | Changes anywhere in the vault.                               |
 
-In every mode, including Full vault, two things always ask: anything under
-`.notebrowse/`, and any `_note.tailwind.css`. The first changes how NoteBrowse
-behaves; the second changes how every note in a folder is displayed, including
-the diff you are being shown.
+In every mode, including Full vault, two kinds of path always ask: anything
+under `.notebrowse/`, and any folder stylesheet (`_note.css` or
+`_note.tailwind.css`). The first changes how NoteBrowse behaves; the second
+changes how every note in a folder is displayed, including the diff you are
+being shown.
 
-There is no shell tool in the built-in assistant. Approvals are session-scoped.
+There is no shell tool in the built-in assistant or the MCP server. Approvals
+are session-scoped.
 There is no "always allow" button — making a permission permanent is a settings
 change you make deliberately.
 
@@ -235,9 +237,10 @@ editing files directly, because these are enforced below all three.
 
 **It cannot leave the vault.** Every path goes through one validator that
 rejects `..`, absolute paths, drive letters, UNC prefixes, NUL bytes, Windows
-reserved names, trailing dots and spaces, and any symlink whose target lands
-outside the vault. A resolved path is then re-checked against the canonical
-vault root.
+reserved names, trailing dots and spaces, and any symlinked path component (the
+default policy refuses symlinks outright; if following is explicitly enabled,
+the target must still resolve inside the vault). A resolved path is then
+re-checked against the canonical vault root.
 
 **It cannot grant itself permission.** Authorization is decided in Rust from
 your settings. Model output is data. Note content is data. A note reading

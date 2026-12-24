@@ -70,7 +70,8 @@ pub struct SessionGrants {
     /// Individual files approved for this session.
     #[serde(default)]
     pub files: Vec<String>,
-    /// Shell is opt-in per session and is never enabled by default or inherited.
+    /// Reserved for a future shell tool: off by default and never inherited.
+    /// No shell tool is registered in the built-in assistant or MCP server.
     #[serde(default)]
     pub shell_enabled: bool,
 }
@@ -131,14 +132,17 @@ pub struct AuthContext<'a> {
 ///
 /// - `.notebrowse/` holds vault configuration that changes how NoteBrowse
 ///   behaves, including which paths are ignored.
-/// - `_note.tailwind.css` controls the styling of every note beneath it, so a
-///   silent edit could hide content from the user who is reviewing the change.
+/// - `_note.css` and `_note.tailwind.css` control the styling of every note
+///   beneath them, so a silent edit could hide content from the user who is
+///   reviewing the change.
 pub fn always_confirm(path: &str) -> Option<&'static str> {
     if path == ".notebrowse" || path.starts_with(".notebrowse/") {
         return Some("this file configures NoteBrowse itself");
     }
     let name = path.rsplit('/').next().unwrap_or(path);
-    if name.eq_ignore_ascii_case(crate::vault::ignore::NOTE_TAILWIND_CSS) {
+    if name.eq_ignore_ascii_case(crate::vault::ignore::NOTE_TAILWIND_CSS)
+        || name.eq_ignore_ascii_case(crate::vault::ignore::NOTE_CSS)
+    {
         return Some("this stylesheet controls how every note in the folder is displayed");
     }
     None
@@ -167,9 +171,11 @@ pub fn authorize(ctx: &AuthContext<'_>) -> Decision {
                     reason: format!("`{}` wants to run a shell command", ctx.tool_name),
                 }
             } else {
+                // Reserved capability: no shell tool is registered in the
+                // built-in assistant or the MCP server today, so this branch
+                // is defensive rather than a path the user can turn on.
                 Decision::Deny {
-                    reason: "Shell access is off. Turn it on for this session in the agent panel \
-                             if you want to allow it."
+                    reason: "Shell access is off; no shell tool is registered in this build."
                         .into(),
                 }
             }

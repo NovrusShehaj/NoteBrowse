@@ -59,6 +59,17 @@ impl TrustStore {
         best.map(|(_, level)| level).unwrap_or_default()
     }
 
+    /// The effective level at the scope's own location: the vault root for a
+    /// vault grant, or the granted folder/file path. A grant reports this back
+    /// to the UI; the root's level would be wrong for a folder or file grant,
+    /// which can leave the vault root static.
+    pub fn effective_for_scope(&self, scope: &TrustScope) -> TrustLevel {
+        match scope {
+            TrustScope::Vault => self.level_for(""),
+            TrustScope::Folder { path } | TrustScope::File { path } => self.level_for(path),
+        }
+    }
+
     pub fn domains_for(&self, note_rel: &str) -> Vec<String> {
         let grants = self.grants.read().expect("trust store poisoned");
         grants
@@ -153,5 +164,56 @@ impl TrustRegistry {
             .expect("trust registry poisoned")
             .insert(vault_id.to_string(), std::sync::Arc::clone(&store));
         store
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::RwLock;
+
+    use nb_core::types::{TrustGrant, TrustLevel, TrustScope};
+
+    use super::TrustStore;
+
+    fn grant(scope: TrustScope, level: TrustLevel) -> TrustGrant {
+        TrustGrant {
+            scope,
+            level,
+            granted_at_ms: 0,
+            allowed_domains: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_grant_reports_the_effective_level_for_its_own_scope() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TrustStore {
+            path: dir.path().join("trust.json"),
+            grants: RwLock::new(Vec::new()),
+        };
+        let folder = TrustScope::Folder {
+            path: "Projects".into(),
+        };
+        store
+            .grant(grant(folder.clone(), TrustLevel::Scripts))
+            .unwrap();
+        let file = TrustScope::File {
+            path: "Notes/a.md".into(),
+        };
+        store
+            .grant(grant(file.clone(), TrustLevel::ScriptsAndNetwork))
+            .unwrap();
+
+        assert_eq!(
+            store.effective_for_scope(&TrustScope::Vault),
+            TrustLevel::Static
+        );
+        assert_eq!(store.effective_for_scope(&folder), TrustLevel::Scripts);
+        assert_eq!(
+            store.effective_for_scope(&file),
+            TrustLevel::ScriptsAndNetwork
+        );
+        // The root really is still static, so reporting it would have been wrong.
+        assert_eq!(store.level_for(""), TrustLevel::Static);
     }
 }

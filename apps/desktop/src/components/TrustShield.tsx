@@ -50,8 +50,10 @@ export function TrustShield({ vaultId, path, hasScripts, onChanged }: Props): Re
   const grant = useCallback(
     async (level: TrustLevel, scope: TrustScope) => {
       try {
-        const state = await ipc.trustGrant(vaultId, scope, level);
-        setEffective(state.effective);
+        // The host answers with the level that applies at the granted scope;
+        // the shield shows the level for the note it is attached to, so the
+        // authoritative refresh below is what updates the UI.
+        await ipc.trustGrant(vaultId, scope, level);
         onChanged();
         refresh();
       } catch (error) {

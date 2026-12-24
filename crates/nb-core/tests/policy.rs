@@ -389,6 +389,9 @@ fn protected_paths_force_a_prompt_in_every_mode_that_could_otherwise_allow() {
     let protected = [
         ".notebrowse/settings.json",
         ".notebrowse",
+        "_note.css",
+        "Projects/_note.css",
+        "Projects/_NOTE.CSS",
         "_note.tailwind.css",
         "Projects/_note.tailwind.css",
         "Projects/_NOTE.TAILWIND.CSS",
@@ -425,12 +428,13 @@ fn protected_paths_escalate_upward_only_and_never_unlock_read_only() {
 }
 
 #[test]
-fn ordinary_stylesheets_and_lookalikes_are_not_protected() {
+fn lookalike_paths_are_not_protected() {
     for path in [
-        "_note.css",
-        "Projects/_note.css",
+        "notes/_note.css.md",
+        "notes/my_note.cssx",
         "notes/_note.tailwind.css.md",
         "notes/my_note.tailwind.cssx",
+        "notes/other.css",
         "notebrowse/settings.json",
         ".notebrowse-notes/a.md",
     ] {

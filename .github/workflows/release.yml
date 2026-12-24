@@ -21,21 +21,24 @@ env:
 
 jobs:
   # A release that fails its own test suite is not a release. This gate runs
-  # first so a bad tag costs one cheap job rather than three platform builds.
+  # the same gates as CI (including the browser suite, dependency audit, and
+  # generated-artifact drift checks) before any platform bundle is built.
   verify:
     name: Verify
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install Linux system dependencies (GitHub-hosted)
         if: vars.CI_RUNS_ON == ''
         run: |
@@ -55,26 +58,49 @@ jobs:
             exit 1
           }
       - run: pnpm install --frozen-lockfile
+      # The version in the tag and the version in every manifest must agree, or
+      # users end up with an installer that reports a different version than
+      # the release it came from. Also checks workspace packages against the
+      # Cargo workspace version.
+      - name: Check the tag and manifests agree on the version
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: node scripts/check-versions.mjs --tag "$RELEASE_TAG"
       - run: pnpm check
+      - run: pnpm --filter @notebrowse/preview-shim build
+      - run: git diff --exit-code -- packages/preview-shim/dist
+      - run: cargo run -q -p nb-core --example preview_fixtures
+      - run: git diff --exit-code -- apps/desktop/e2e/security/fixtures
+      - run: pnpm gen:types
+      - name: Check the generated TypeScript contract is committed
+        run: |
+          git diff --exit-code -- packages/shared-types/src/generated
+          test -z "$(git ls-files --others --exclude-standard -- packages/shared-types/src/generated)"
+      - run: pnpm --filter @notebrowse/desktop run build:e2e-worker
+      - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
-      # The version in the tag and the version in the manifests must agree, or
-      # users end up with an installer that reports a different version than
-      # the release it came from.
-      - name: Check the tag matches the manifest version
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          TAG="${GITHUB_REF#refs/tags/v}"
-          MANIFEST=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
-          if [ "$TAG" != "$MANIFEST" ]; then
-            echo "tag v$TAG does not match tauri.conf.json version $MANIFEST" >&2
-            exit 1
-          fi
+      - run: cargo bench -p nb-core --no-run
+      - name: Install Playwright browsers and dependencies (GitHub-hosted)
+        if: vars.CI_RUNS_ON == ''
+        run: pnpm --filter @notebrowse/desktop exec playwright install --with-deps chromium webkit
+      - name: Install Playwright browsers (self-hosted)
+        if: vars.CI_RUNS_ON != ''
+        run: pnpm --filter @notebrowse/desktop exec playwright install chromium webkit
+      - name: Playwright (Chromium + WebKit security)
+        env:
+          NB_WEBKIT: '1'
+        run: pnpm --filter @notebrowse/desktop exec playwright test
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: cargo-deny
+      - run: cargo deny check
 
   bundle:
     name: Bundle (${{ matrix.label }})
     needs: verify
     runs-on: ${{ (matrix.os == 'ubuntu-latest' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && vars.CI_RUNS_ON) || matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -96,16 +122,17 @@ jobs:
             target: x86_64-pc-windows-msvc
             args: ''
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: 1.100.1
           targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install Linux system dependencies (GitHub-hosted)
         if: matrix.os == 'ubuntu-latest' && vars.CI_RUNS_ON == ''
         run: |
@@ -134,7 +161,7 @@ jobs:
         run: bash scripts/build-sidecar.sh ${{ matrix.target }}
 
       - name: Bundle the app
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -150,16 +177,18 @@ jobs:
             Windows SmartScreen will warn for the same reason.
           releaseDraft: true
           prerelease: false
+          uploadUpdaterJson: false
+          uploadUpdaterSignatures: false
           # `externalBin` lives in tauri.bundle.conf.json rather than the base
           # config: naming a sidecar in the base config makes *every* cargo
-          # build of the app crate — clippy and test included — fail until the
+          # build of the app crate - clippy and test included - fail until the
           # binary exists, which is a bundling requirement leaking into
           # compilation. The path is relative to `projectPath`.
           args: --config src-tauri/tauri.bundle.conf.json ${{ matrix.args }}
 
       # The standalone server, for people who want it without the app.
       - name: Upload the standalone MCP server
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notebrowse-mcp-${{ matrix.target }}
           path: apps/desktop/src-tauri/binaries/notebrowse-mcp-${{ matrix.target }}*

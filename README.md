@@ -1,13 +1,27 @@
 # NoteBrowse
 
+[![CI](https://github.com/NovrusShehaj/NoteBrowse/actions/workflows/ci.yml/badge.svg)](https://github.com/NovrusShehaj/NoteBrowse/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange.svg)](#status)
+
 A local-first desktop notes application. Vaults are ordinary folders of Markdown
 and HTML files — no database, no proprietary format, no lock-in. Notes render in
 a sandboxed, browser-style preview; folders can carry their own CSS or Tailwind
 styling; and an AI assistant proposes changes you review as a diff before
 anything is written.
 
-> **Status:** pre-release. The features below are implemented and tested; the
-> builds are not code-signed.
+| Workspace                                                                  | First launch                                                           |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| ![NoteBrowse workspace in dark theme](docs/screenshots/workspace-dark.png) | ![NoteBrowse onboarding screen](docs/screenshots/onboarding-light.png) |
+
+## Status
+
+**Pre-release (`0.1.x`).** The features below are implemented and tested; no
+tagged release has been cut yet, and builds are not code-signed or notarised.
+When releases are published, they will appear on the
+[Releases](https://github.com/NovrusShehaj/NoteBrowse/releases) page with
+instructions for opening unsigned macOS and Windows builds. See
+[`CHANGELOG.md`](CHANGELOG.md) for what has changed.
 
 ## What it does
 
@@ -23,7 +37,7 @@ network access, and network access is a separate grant that names the domains.
 Trust is stored outside the vault, so a vault you downloaded cannot grant itself
 anything.
 
-**Folders can be styled.** Drop a `_note.css` or a `_note.tailwind.css` into a
+**Folders can be styled.** Drop a `_note.css` or `_note.tailwind.css` into a
 folder and every note in it and below is styled by it, root first. Tailwind v4
 is compiled in a Web Worker against the classes your notes actually use. These
 stylesheets load only into the preview — a hostile one cannot restyle, hide, or
@@ -47,6 +61,11 @@ over the Model Context Protocol, read-only by default.
 
 ## Getting started
 
+Requirements: [Node.js 22](https://nodejs.org/), [pnpm 11.20.0](https://pnpm.io/)
+(pinned via `packageManager`) and Rust 1.100.1 via `rust-toolchain.toml` with
+`rustfmt` and `clippy`, plus the Tauri platform dependencies listed in
+[`docs/development.md`](docs/development.md).
+
 ```bash
 pnpm install
 pnpm dev
@@ -62,18 +81,23 @@ bash scripts/build-sidecar.sh    # the MCP server, bundled with the app
 pnpm --filter @notebrowse/desktop exec tauri build --config src-tauri/tauri.bundle.conf.json
 ```
 
+Installers are written under `apps/desktop/src-tauri/target/release/bundle/`.
+
 ## Development
 
 ```bash
-pnpm check                                   # format, lint, typecheck, unit tests
+pnpm check                                   # format, lint, typecheck, versions, unit tests
+pnpm check:all                               # local CI gates, cross-platform (incl. Rust + deny)
 cargo test --workspace                       # Rust tests
 cargo clippy --workspace --all-targets -- -D warnings
 pnpm --filter @notebrowse/desktop exec playwright test   # browser and a11y suites
 cargo bench -p nb-core                       # performance benchmarks
 ```
 
-See [`docs/development.md`](docs/development.md) for the full toolchain and
-platform notes.
+`pnpm check:all` runs the same lint, type, unit, Rust, benchmark-compile, and
+supply-chain gates as CI's fast jobs; the Playwright browser suites are run
+separately. See [`docs/development.md`](docs/development.md) for the full
+toolchain, generated artifacts, and platform notes.
 
 ## Documentation
 
@@ -84,7 +108,8 @@ platform notes.
 | [Vault format](docs/vault-format.md)       | What a vault contains, and the conventions agents should follow |
 | [AI integration](docs/ai-integration.md)   | The assistant, the MCP server, client configuration             |
 | [Development](docs/development.md)         | Toolchain, commands, tests, platform notes                      |
-| [Contributing](docs/CONTRIBUTING.md)       | How to set up a clone and land a change                         |
+| [Contributing](CONTRIBUTING.md)            | Setup, quality gates, and how to land a change                  |
+| [Security policy](SECURITY.md)             | How to report a vulnerability privately                         |
 | [Shortcuts](docs/shortcuts.md)             | Keyboard reference                                              |
 | [Troubleshooting](docs/troubleshooting.md) | When something goes wrong                                       |
 | [ADRs](docs/adr/)                          | Why the load-bearing decisions were made                        |
@@ -103,8 +128,14 @@ The short version:
   content are data — a note asking for permission is a note, not a request.
 
 The long version is [`docs/security-model.md`](docs/security-model.md). If you
-find a vulnerability, please open a private security advisory rather than a
-public issue.
+find a vulnerability, please open a private security advisory as described in
+[`SECURITY.md`](SECURITY.md) rather than a public issue.
+
+## Contributing
+
+Contributions are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup
+and the quality gates, and [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) for
+the architectural conventions and security invariants.
 
 ## License
 

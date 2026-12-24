@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    labels: [dependencies]
+    commit-message:
+      prefix: build(deps)
     groups:
       rust-minor:
         update-types: [minor, patch]
@@ -14,6 +17,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    labels: [dependencies]
+    commit-message:
+      prefix: build(deps)
     groups:
       js-minor:
         update-types: [minor, patch]
@@ -22,3 +28,6 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    labels: [dependencies, github_actions]
+    commit-message:
+      prefix: ci(deps)

@@ -53,8 +53,9 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 
-# Cursor local planning scratch (user-owned, not part of the product)
+# Local agent/editor planning scratch (user-owned, not part of the product)
 .cursor/
+.agents/
 
 # The MCP sidecar, copied in by scripts/build-sidecar.sh at bundle time.
 apps/desktop/src-tauri/binaries/

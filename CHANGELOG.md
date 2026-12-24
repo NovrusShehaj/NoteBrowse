@@ -60,6 +60,16 @@ All notable changes to NoteBrowse are recorded here. The format follows
   warnings showed every entry no longer matched a crate. Any future exception
   must name a specific non-vulnerability advisory and the crate that pulls it
   in.
+- CI and release workflows pin GitHub Actions to commit SHAs, use current
+  action majors, restrict release-profile platform builds to `main` and manual
+  dispatches, and gate releases on the full quality suite including the browser
+  tests, dependency audit, and generated-artifact drift checks.
+- Added `pnpm check:all` (cross-platform Node runner), `pnpm check:versions`
+  (manifest and tag consistency), pinned Rust 1.100.1, and removed the unused
+  `anyhow` dependency from `nb-core`.
+- Moved the original engineering plan to `docs/archive/`, stopped tracking
+  local agent planning files, and added README screenshots, `SECURITY.md`,
+  `CONTRIBUTING.md`, issue forms, and a pull request template.
 
 ### Fixed
 

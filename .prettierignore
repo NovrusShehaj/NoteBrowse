@@ -8,7 +8,7 @@ pnpm-lock.yaml
 Cargo.lock
 packages/shared-types/*.ts
 apps/desktop/src-tauri/gen
-PLAN.md
+docs/archive
 .cursor
 
 # Byte-exact output of the Rust preview pipeline (`cargo run -p nb-core

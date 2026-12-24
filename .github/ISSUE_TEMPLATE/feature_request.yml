@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest a new capability or an improvement
+title: '[Feature]: '
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the workflow or limitation, not only the proposed solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What would you like NoteBrowse to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Design constraints
+      description: NoteBrowse keeps privilege and policy in Rust and notes as plain files. See docs/architecture.md and docs/security-model.md.
+      options:
+        - label: I have read docs/security-model.md and the proposal does not widen vault trust or preview capabilities implicitly.
+          required: false

@@ -1,42 +1,10 @@
----
-name: NoteBrowse Engineering Plan
-overview: "Implementation-ready PLAN.md for NoteBrowse: a Tauri 2 + React/TypeScript local-vault notes app with Markdown and HTML authoring, a sandboxed browser-style preview, folder-level CSS/Tailwind styling, an integrated permissioned AI agent, and MCP-based external agent integration, taken from the current near-empty repository through implementation, testing, packaging, commit, and push."
-todos:
-  - id: phase-0-scaffold
-    content: "Phase 0: workspaces, Tauri 2 scaffold, security config, lint/format, ts-rs, CI, repo files (NB-001..006)"
-    status: pending
-  - id: phase-1-vault
-    content: "Phase 1: VaultPath, atomic IO, watcher, vault commands, explorer, tabs, Markdown editor, drafts, onboarding (NB-010..018)"
-    status: pending
-  - id: phase-2-preview
-    content: "Phase 2: nbpreview protocol, comrak+ammonia render, shim, PreviewHost, sandbox escape suite (NB-020..024)"
-    status: pending
-  - id: phase-3-html
-    content: "Phase 3: HTML editor, lol_html rewriter, trust levels/CSP, console, navigation, watchdog (NB-025..028)"
-    status: pending
-  - id: phase-4-styles
-    content: "Phase 4: Tailwind worker validation, cascade resolver, cache/invalidation, diagnostics, isolation tests (NB-030..034)"
-    status: pending
-  - id: phase-5-index
-    content: "Phase 5: SQLite FTS5 index, extractors, incremental indexer, search/backlinks/tags UI, command palette, rename link rewrite (NB-040..046)"
-    status: pending
-  - id: phase-6-agent
-    content: "Phase 6: agent-core, Anthropic + OpenAI-compatible adapters, Rust net gateway + keychain, policy engine, tools, change sets, agent panel, injection tests (NB-050..059)"
-    status: pending
-  - id: phase-7-mcp
-    content: "Phase 7: notebrowse-mcp stdio server, conformance tests, AGENTS.md and AI integration docs (NB-060..062)"
-    status: pending
-  - id: phase-8-polish
-    content: "Phase 8: settings, themes, accessibility, performance pass, HTML export (NB-070..073)"
-    status: pending
-  - id: phase-9-release
-    content: "Phase 9: icons, tauri build matrix, release workflow, documentation set (NB-080..081)"
-    status: pending
-  - id: phase-10-git
-    content: "Phase 10: Git finalization — review tree, ignores, checks, build, stage, commit, verify remote, push, confirm (NB-090)"
-    status: pending
-isProject: false
----
+> **Status: historical.** This was the pre-implementation engineering plan.
+> The product is implemented; current documentation lives in
+> [`docs/README.md`](../README.md), with the load-bearing decisions recorded in
+> [`docs/adr/`](../adr/).
+
+<!-- Authoritative engineering plan for NoteBrowse. Source of truth for architecture, phases, NB task IDs, security invariants, and acceptance criteria. -->
+
 
 # NoteBrowse — Engineering Implementation Plan
 

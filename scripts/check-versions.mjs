@@ -11,13 +11,21 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const readJson = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
-
 function fail(message) {
   console.error(`version check failed: ${message}`);
   process.exit(1);
 }
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const readJson = (rel) => {
+  try {
+    return JSON.parse(readFileSync(join(root, rel), 'utf8'));
+  } catch (error) {
+    fail(
+      `could not read manifest ${rel}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+};
 
 const sources = new Map();
 const jsonManifests = [

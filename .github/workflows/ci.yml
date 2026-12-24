@@ -3,7 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
-    # Docs-only changes do not need the full cross-platform matrix.
+    # Docs-only pushes to main do not need the full cross-platform matrix.
+    # Pull requests always run the matrix, so docs-only PRs still get checked.
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
@@ -148,6 +149,11 @@ jobs:
     name: Browser suites (sandbox, Tailwind, accessibility)
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNS_ON || 'ubuntu-latest' }}
     timeout-minutes: 25
+    # Uploading the failure report needs `actions: write`. Keep it scoped to
+    # this one job rather than widening the workflow default.
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

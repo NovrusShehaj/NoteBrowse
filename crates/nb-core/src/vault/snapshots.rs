@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::io::{now_ms, FileVersion};
+use super::io::{hex_lower, now_ms, FileVersion};
 use super::path::VaultPath;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -80,7 +80,7 @@ impl SnapshotStore {
         // directory names in the store.
         let mut h = Sha256::new();
         h.update(rel.as_bytes());
-        let digest = format!("{:x}", h.finalize());
+        let digest = hex_lower(h.finalize().as_slice());
         self.dir.join(&digest[..16])
     }
 

@@ -98,7 +98,13 @@ impl FileVersion {
 pub fn hash_bytes(bytes: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(bytes);
-    format!("{:x}", h.finalize())
+    hex_lower(h.finalize().as_slice())
+}
+
+/// Lowercase hex for a digest. Kept explicit because `sha2` 0.11 no longer
+/// implements `LowerHex` for its output array.
+pub fn hex_lower(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Line ending style, detected on load and preserved on save so NoteBrowse

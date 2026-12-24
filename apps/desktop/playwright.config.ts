@@ -28,7 +28,15 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     ...(process.env['NB_WEBKIT']
-      ? [{ name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: /security\// }]
+      ? [
+          {
+            name: 'webkit',
+            use: { ...devices['Desktop Safari'] },
+            // Match only the spec file: `/security\//` would also load
+            // e2e/security/server.mjs as a test and start a second harness.
+            testMatch: /security\/.*\.spec\.ts$/,
+          },
+        ]
       : []),
   ],
   webServer: [

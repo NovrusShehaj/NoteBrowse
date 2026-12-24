@@ -9,35 +9,11 @@ all-features = false
 
 [advisories]
 yanked = "deny"
-# Vulnerabilities are never ignored. Everything below is an `unmaintained`
-# advisory on a crate NoteBrowse does not choose and cannot replace: each one
-# arrives through Tauri's Linux stack or through a parser dependency, and none
-# of them has a fix to take. They are listed individually, with the crate that
-# pulls them in, so that a *new* advisory still fails this gate.
-ignore = [
-  # gtk-rs GTK3 bindings, via tauri -> wry on Linux. GTK3 is what WebKitGTK
-  # needs; there is no GTK4 path in Tauri 2.
-  "RUSTSEC-2024-0411", # gdkwayland-sys
-  "RUSTSEC-2024-0412", # gdk
-  "RUSTSEC-2024-0413", # atk
-  "RUSTSEC-2024-0415", # gtk
-  "RUSTSEC-2024-0416", # atk-sys
-  "RUSTSEC-2024-0418", # gdk-sys
-  "RUSTSEC-2024-0419", # gtk3-macros
-  "RUSTSEC-2024-0420", # gtk-sys
-  # unic-* character tables, via comrak's autolink handling.
-  "RUSTSEC-2025-0075", # unic-char-range
-  "RUSTSEC-2025-0080", # unic-common
-  "RUSTSEC-2025-0081", # unic-char-property
-  "RUSTSEC-2025-0098", # unic-ucd-version
-  "RUSTSEC-2025-0100", # unic-ucd-ident
-  # bincode 1.x, via syntect's dumped syntax definitions.
-  "RUSTSEC-2025-0141",
-  # yaml-rust, via a transitive config parser.
-  "RUSTSEC-2024-0320",
-  # proc-macro-error, a build-time-only macro helper.
-  "RUSTSEC-2024-0370",
-]
+# No advisories are currently ignored. If an unmaintained advisory ever needs
+# an exception, add only that specific ID with the crate that pulls it in and
+# why it cannot be replaced; never ignore a vulnerability. cargo-deny warns
+# about entries here that no longer match a crate in the lockfile.
+ignore = []
 
 [licenses]
 # Permissive licences only. Anything copyleft would have to be a deliberate,

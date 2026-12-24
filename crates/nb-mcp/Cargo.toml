@@ -25,11 +25,11 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-rmcp = { version = "3.2.0", default-features = false, features = ["server", "macros", "schemars", "transport-io"] }
+rmcp = { version = "3.9.0", default-features = false, features = ["server", "macros", "schemars", "transport-io"] }
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "io-std", "sync"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"
 # The client half, so conformance tests speak the real protocol.
-rmcp = { version = "3.2.0", default-features = false, features = ["server", "client", "macros", "schemars", "transport-io", "transport-async-rw"] }
+rmcp = { version = "3.9.0", default-features = false, features = ["server", "client", "macros", "schemars", "transport-io", "transport-async-rw"] }
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time"] }

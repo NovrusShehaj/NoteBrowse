@@ -1,5 +1,11 @@
 # Self-hosted Ubuntu runner
 
+> **NoteBrowse is a public repository.** Do not register a self-hosted runner
+> for it: a fork pull request could execute code on the machine. The workflows
+> keep fork pull requests on GitHub-hosted runners and `CI_RUNS_ON` is unset,
+> but the intended use of this guide is a private fork (or if the repository
+> becomes private again).
+
 Ubuntu jobs in `.github/workflows/ci.yml` and the verify/Linux jobs in
 `.github/workflows/release.yml` can run on a self-hosted Ubuntu runner instead
 of GitHub-hosted minutes. This is intended for the private NoteBrowse

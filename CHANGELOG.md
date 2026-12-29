@@ -92,6 +92,12 @@ All notable changes to NoteBrowse are recorded here. The format follows
 
 ### Security
 
+- Bumped the transitive `zbus` and `zbus_macros` lockfile pins from 5.19.0 to
+  5.19.1 to remediate [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)
+  ([GHSA-pw6x-mf6v-82h4](https://github.com/z-galaxy/zbus/security/advisories/GHSA-pw6x-mf6v-82h4)).
+  An unknown D-Bus header field or flag could stop zbus from reading the
+  connection; 5.19.1 ignores those fields as the specification requires. Pulled
+  in through `tauri-plugin-opener`.
 - Folder `_note.css` stylesheets now force a confirmation in every agent mode,
   like `_note.tailwind.css`, because both can change how notes and diffs are
   displayed.

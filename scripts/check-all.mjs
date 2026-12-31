@@ -28,6 +28,7 @@ run('Prettier', 'pnpm', ['fmt:check']);
 run('ESLint', 'pnpm', ['lint']);
 run('TypeScript', 'pnpm', ['typecheck']);
 run('Versions', 'pnpm', ['check:versions']);
+run('Changelog', 'pnpm', ['check:changelog']);
 run('Vitest', 'pnpm', ['test']);
 run('cargo fmt', 'cargo', ['fmt', '--all', '--', '--check']);
 run('cargo clippy', 'cargo', ['clippy', '--workspace', '--all-targets', '--', '-D', 'warnings']);

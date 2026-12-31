@@ -6,6 +6,12 @@ All notable changes to NoteBrowse are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-31
+
+First tagged release. Installers are unsigned: verify them against `SHA256SUMS`
+on the GitHub Release, and see the README for opening the macOS and Windows
+builds.
+
 ### Added
 
 - **Vaults as plain folders.** Markdown and HTML notes, front matter that is
@@ -70,6 +76,10 @@ All notable changes to NoteBrowse are recorded here. The format follows
 - Moved the original engineering plan to `docs/archive/`, stopped tracking
   local agent planning files, and added README screenshots, `SECURITY.md`,
   `CONTRIBUTING.md`, issue forms, and a pull request template.
+- The release workflow writes GitHub Release notes from this changelog and
+  uploads `SHA256SUMS` after Linux, macOS (Apple silicon and Intel), and
+  Windows bundles succeed. The README documents how to open unsigned macOS and
+  Windows builds.
 
 ### Fixed
 
@@ -102,3 +112,6 @@ All notable changes to NoteBrowse are recorded here. The format follows
 - Authorization is decided in Rust from user settings. Model output and note
   content cannot alter it.
 - No command returns a provider key.
+
+[Unreleased]: https://github.com/NovrusShehaj/NoteBrowse/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/NovrusShehaj/NoteBrowse/releases/tag/v0.1.0

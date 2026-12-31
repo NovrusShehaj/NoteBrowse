@@ -29,6 +29,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # workflow_dispatch supplies an existing tag; tag pushes already have
+          # github.ref on that tag. Building from the tag keeps notes, version,
+          # and binaries on the same commit.
+          ref: ${{ github.event.inputs.tag || github.ref }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -66,6 +71,10 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: node scripts/check-versions.mjs --tag "$RELEASE_TAG"
+      - name: Check CHANGELOG has notes for this tag
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: node scripts/changelog-release-notes.mjs --tag "$RELEASE_TAG" --check
       - run: pnpm check
       - run: pnpm --filter @notebrowse/preview-shim build
       - run: git diff --exit-code -- packages/preview-shim/dist
@@ -123,6 +132,8 @@ jobs:
             args: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -160,6 +171,13 @@ jobs:
         shell: bash
         run: bash scripts/build-sidecar.sh ${{ matrix.target }}
 
+      - name: Release notes from CHANGELOG
+        id: notes
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: node scripts/changelog-release-notes.mjs --tag "$RELEASE_TAG" --github-output
+
       - name: Bundle the app
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
@@ -168,13 +186,7 @@ jobs:
           projectPath: apps/desktop
           tagName: ${{ github.event.inputs.tag || github.ref_name }}
           releaseName: 'NoteBrowse ${{ github.event.inputs.tag || github.ref_name }}'
-          releaseBody: |
-            See CHANGELOG.md for what changed.
-
-            **These builds are not code-signed or notarized.** macOS will refuse
-            to open the app on first launch: right-click it and choose Open, or
-            run `xattr -dr com.apple.quarantine /Applications/NoteBrowse.app`.
-            Windows SmartScreen will warn for the same reason.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: false
           uploadUpdaterJson: false
@@ -192,4 +204,58 @@ jobs:
         with:
           name: notebrowse-mcp-${{ matrix.target }}
           path: apps/desktop/src-tauri/binaries/notebrowse-mcp-${{ matrix.target }}*
+          if-no-files-found: error
+
+  # Hash the installers that actually landed on the draft GitHub Release, then
+  # attach SHA256SUMS. Notes were already taken from CHANGELOG.md; this job
+  # rewrites the body so the published draft still matches the tagged commit
+  # after every platform has uploaded.
+  checksums:
+    name: SHA256SUMS
+    needs: bundle
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Download draft release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          command -v gh >/dev/null || {
+            echo "::error::The GitHub CLI (gh) is required to download draft assets and upload SHA256SUMS."
+            exit 1
+          }
+          mkdir -p release-assets
+          gh release download "$RELEASE_TAG" --dir release-assets
+          echo "Release assets:"
+          ls -la release-assets
+          count="$(find release-assets -maxdepth 1 -type f ! -name 'SHA256SUMS' ! -name 'SHA256SUMS.txt' | wc -l)"
+          if [ "$count" -eq 0 ]; then
+            echo "::error::Draft $RELEASE_TAG has no installer assets to hash."
+            exit 1
+          fi
+      - name: Write SHA256SUMS
+        run: node scripts/sha256sums.mjs release-assets --output SHA256SUMS
+      - name: Attach SHA256SUMS and keep the draft unpublished
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          node scripts/changelog-release-notes.mjs --tag "$RELEASE_TAG" --output release-notes.md
+          gh release upload "$RELEASE_TAG" SHA256SUMS --clobber
+          gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SHA256SUMS
+          path: SHA256SUMS
           if-no-files-found: error

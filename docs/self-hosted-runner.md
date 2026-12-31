@@ -92,8 +92,11 @@ variable set:
   GitHub-hosted jobs are requested while billing is unavailable. Set
   `CI_FULL_MATRIX=true` to keep the macOS and Windows entries (those still use
   GitHub-hosted minutes).
-- The release workflow's `verify` job and Linux bundle entry run on the runner;
-  the macOS and Windows bundles remain on GitHub-hosted runners.
+- The release workflow's `verify` job, Linux bundle entry, and `SHA256SUMS`
+  job run on the runner; the macOS and Windows bundles remain on GitHub-hosted
+  runners. The checksums job uses the GitHub CLI (`gh`) to download draft
+  assets and upload `SHA256SUMS`. GitHub-hosted runners include `gh`; install
+  it on the self-hosted machine if it is missing.
 - Pull requests from forks always stay on GitHub-hosted runners (guarded in the
   `runs-on` expressions).
 

@@ -228,4 +228,5 @@ has is worse than none:
 - **Trust you grant.** Raising a note to Scripts runs its scripts. They stay
   sandboxed, without network and without IPC, but they run.
 - **Signing.** Release builds are not code-signed or notarized. Verify what you
-  download.
+  download against the `SHA256SUMS` file on the GitHub Release; see the README
+  for opening unsigned macOS and Windows builds.

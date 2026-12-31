@@ -16,12 +16,53 @@ anything is written.
 
 ## Status
 
-**Pre-release (`0.1.x`).** The features below are implemented and tested; no
-tagged release has been cut yet, and builds are not code-signed or notarised.
-When releases are published, they will appear on the
+**Pre-release (`0.1.x`).** The features below are implemented and tested. Builds
+are not code-signed or notarised. Tagged releases, when published, appear on the
 [Releases](https://github.com/NovrusShehaj/NoteBrowse/releases) page with
-instructions for opening unsigned macOS and Windows builds. See
+installers for Linux, macOS, and Windows, plus a `SHA256SUMS` file. See
 [`CHANGELOG.md`](CHANGELOG.md) for what has changed.
+
+### Opening unsigned builds
+
+Download `SHA256SUMS` and the installer for your OS from the release, then
+check the files you actually downloaded:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+On macOS, `shasum -a 256 -c SHA256SUMS`. On Windows, in PowerShell, hash the
+installer you downloaded and compare it to the matching line in `SHA256SUMS`:
+
+```powershell
+Get-FileHash -Algorithm SHA256 the-installer.exe
+```
+
+**macOS.** Gatekeeper blocks apps that are not notarised. After copying
+`NoteBrowse.app` into `/Applications`:
+
+1. In Finder, Control-click (right-click) NoteBrowse and choose **Open**, then
+   confirm. The first launch is the one that needs this; later launches are
+   normal.
+2. If macOS only shows a warning in System Settings, open **Privacy & Security**,
+   scroll to the blocked-app message, and choose **Open Anyway**.
+3. If the app is still quarantined after a browser download:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/NoteBrowse.app
+   ```
+
+Do not turn Gatekeeper off. Apple silicon and Intel have separate downloads;
+pick the one that matches the Mac.
+
+**Windows.** SmartScreen warns because the installer is unsigned. On the blue
+warning page choose **More info**, then **Run anyway**. If Explorer blocked the
+file after download, open its Properties and check **Unblock**. Windows 11
+Smart App Control can refuse unsigned installers entirely; if it does, use an
+allow for this file rather than turning the feature off globally.
+
+**Linux.** `.deb` and `.AppImage` packages are also unsigned. Verifying
+`SHA256SUMS` is the whole check; there is no Gatekeeper-style prompt.
 
 ## What it does
 

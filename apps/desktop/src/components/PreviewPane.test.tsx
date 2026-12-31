@@ -120,6 +120,54 @@ describe('PreviewPane', () => {
     expect(screen.getByLabelText('Back')).toHaveProperty('disabled', true);
   });
 
+  it('accepts preview navigation only from the current frame', async () => {
+    render(<PreviewPane vaultId="v1" path="notes/a.md" contentKey="1" />);
+    const element = await frame();
+    const message = {
+      type: 'nb:link-click',
+      path: 'notes/a.md',
+      href: './b.md',
+      external: false,
+    };
+
+    const other = document.createElement('iframe');
+    document.body.append(other);
+    try {
+      await act(async () => {
+        window.dispatchEvent(
+          new MessageEvent('message', { data: message, source: other.contentWindow }),
+        );
+        window.dispatchEvent(new MessageEvent('message', { data: message }));
+      });
+      expect(screen.getByText('notes/a.md')).toBeTruthy();
+      expect(screen.getByLabelText('Back')).toHaveProperty('disabled', true);
+
+      await act(async () => fromFrame(element, message));
+      expect(await screen.findByText('notes/b.md')).toBeTruthy();
+    } finally {
+      other.remove();
+    }
+  });
+
+  it('revalidates checkbox data and uses the host-selected note', async () => {
+    const toggle = vi.spyOn(useTabs.getState(), 'toggleTask').mockResolvedValue(undefined);
+    try {
+      render(<PreviewPane vaultId="v1" path="notes/a.md" contentKey="1" />);
+      const element = await frame();
+      const message = { type: 'nb:checkbox-toggle', path: 'notes/a.md', line: 3, checked: true };
+      await act(async () => {
+        fromFrame(element, { ...message, line: -1 });
+        fromFrame(element, { ...message, checked: 'true' });
+      });
+      expect(toggle).not.toHaveBeenCalled();
+
+      await act(async () => fromFrame(element, { ...message, path: 'notes/unrelated.md' }));
+      expect(toggle).toHaveBeenCalledExactlyOnceWith('v1', 'notes/a.md', 3, true);
+    } finally {
+      toggle.mockRestore();
+    }
+  });
+
   it('stops a running note by taking its frame away, and reload brings it back', async () => {
     const user = userEvent.setup();
     render(<PreviewPane vaultId="v1" path="notes/a.md" contentKey="1" />);

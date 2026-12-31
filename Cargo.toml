@@ -5,7 +5,8 @@ members = ["crates/nb-core", "crates/nb-mcp", "apps/desktop/src-tauri"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.82"
+# notify 9 / notify-debouncer-full 0.8 require Rust 1.91+.
+rust-version = "1.91"
 license = "MIT"
 repository = "https://github.com/NovrusShehaj/NoteBrowse"
 authors = ["Novrus Shehaj"]

@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use notify::RecursiveMode;
+use notify_debouncer_full::notify::{self, RecursiveMode};
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, RecommendedCache};
 use serde::{Deserialize, Serialize};
 
@@ -95,7 +95,9 @@ fn translate(
     journal: &WriteJournal,
     events: &[notify_debouncer_full::DebouncedEvent],
 ) -> Vec<VaultChange> {
-    use notify::event::{CreateKind, EventKind, ModifyKind, RemoveKind, RenameMode};
+    use notify_debouncer_full::notify::event::{
+        CreateKind, EventKind, ModifyKind, RemoveKind, RenameMode,
+    };
 
     let mut out: Vec<VaultChange> = Vec::new();
 
@@ -253,7 +255,7 @@ mod tests {
     use std::fs;
     use std::time::Instant;
 
-    use notify::event::{Event, EventKind, RemoveKind};
+    use notify_debouncer_full::notify::event::{Event, EventKind, RemoveKind};
     use notify_debouncer_full::DebouncedEvent;
 
     use super::*;

@@ -3,15 +3,23 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { collectFiles, formatSha256Sums, sha256, writeSha256Sums } from './sha256sums.mjs';
+import {
+  collectFiles,
+  formatSha256Sums,
+  sha256,
+  sha256File,
+  writeSha256Sums,
+} from './sha256sums.mjs';
 
 describe('sha256sums', () => {
-  it('formats GNU coreutils lines with two spaces, sorted by name', () => {
+  it('formats GNU coreutils lines with two spaces, sorted by code point', () => {
     const text = formatSha256Sums([
       { name: 'b.bin', hash: 'bb' },
       { name: 'a.bin', hash: 'aa' },
+      { name: 'Z.bin', hash: 'zz' },
     ]);
-    assert.equal(text, 'aa  a.bin\nbb  b.bin\n');
+    // 'Z' (0x5A) sorts before 'a' (0x61); localeCompare would not be stable.
+    assert.equal(text, 'zz  Z.bin\naa  a.bin\nbb  b.bin\n');
   });
 
   it('hashes known bytes and skips SHA256SUMS plus directories', async () => {
@@ -26,6 +34,7 @@ describe('sha256sums', () => {
 
     const expected = sha256(Buffer.from('abc'));
     assert.equal(expected, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    assert.equal(await sha256File(join(dir, 'abc.txt')), expected);
 
     const text = await writeSha256Sums(dir, join(dir, 'SHA256SUMS'));
     assert.equal(text, `${expected}  abc.txt\n`);

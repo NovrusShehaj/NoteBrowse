@@ -31,21 +31,35 @@ check the files you actually downloaded:
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-On macOS, `shasum -a 256 -c SHA256SUMS`. On Windows, in PowerShell, hash the
-installer you downloaded and compare it to the matching line in `SHA256SUMS`:
+On macOS:
+
+```bash
+shasum -a 256 --ignore-missing -c SHA256SUMS
+```
+
+Apple's `shasum` on some macOS versions does not accept `--ignore-missing`. If
+the flag is rejected, run `shasum -a 256 -c SHA256SUMS` instead. Lines for
+installers you did not download then fail with "FAILED open or read"; that is
+expected. Confirm the line for the file you have.
+
+On Windows, in PowerShell, hash the installer you downloaded and compare it to
+the matching line in `SHA256SUMS`:
 
 ```powershell
 Get-FileHash -Algorithm SHA256 the-installer.exe
 ```
 
 **macOS.** Gatekeeper blocks apps that are not notarised. After copying
-`NoteBrowse.app` into `/Applications`:
+`NoteBrowse.app` into `/Applications`, try to open it once so macOS records the
+block, then:
 
-1. In Finder, Control-click (right-click) NoteBrowse and choose **Open**, then
-   confirm. The first launch is the one that needs this; later launches are
-   normal.
-2. If macOS only shows a warning in System Settings, open **Privacy & Security**,
-   scroll to the blocked-app message, and choose **Open Anyway**.
+1. **macOS 15 Sequoia and later.** Control-click → Open no longer overrides
+   Gatekeeper for un-notarised apps. Open **System Settings → Privacy &
+   Security**, scroll to the blocked-app message, and choose **Open Anyway**
+   (the button is offered for about an hour after the failed launch). Authenticate
+   if asked. Later launches of the same build are normal.
+2. **macOS 14 and earlier.** In Finder, Control-click (right-click) NoteBrowse
+   and choose **Open**, then confirm.
 3. If the app is still quarantined after a browser download:
 
    ```bash

@@ -2,8 +2,10 @@
 
 ## macOS says NoteBrowse is damaged or cannot be opened
 
-The release builds are not notarised. Control-click the app and choose
-**Open**, or remove the quarantine flag after you have checked `SHA256SUMS`:
+The release builds are not notarised. On macOS 15 Sequoia and later, try to
+open the app once, then use **System Settings → Privacy & Security → Open
+Anyway**. On earlier macOS, Control-click the app and choose **Open**. You can
+also remove the quarantine flag after you have checked `SHA256SUMS`:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/NoteBrowse.app

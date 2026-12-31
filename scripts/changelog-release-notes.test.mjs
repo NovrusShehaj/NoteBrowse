@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -64,10 +65,17 @@ describe('extractChangelogSection', () => {
   });
 
   it('fails when the section is missing or empty', () => {
-    assert.throws(() => extractChangelogSection(SAMPLE, '9.9.9'), /no section/);
+    assert.throws(
+      () => extractChangelogSection(SAMPLE, '9.9.9'),
+      /Expected a heading `## \[9\.9\.9\]`/,
+    );
     assert.throws(
       () => extractChangelogSection('## [0.1.0] - 2026-12-31\n\n', '0.1.0'),
       /is empty/,
+    );
+    assert.throws(
+      () => extractChangelogSection('## [0.1.0] — 2026-12-31\n\n- notes\n', '0.1.0'),
+      /Expected a heading `## \[0\.1\.0\]`/,
     );
   });
 
@@ -126,6 +134,21 @@ describe('writeGitHubOutput', () => {
     await writeFile(out, '');
     writeGitHubOutput('body', 'line one\nline two', out);
     const text = await readFile(out, 'utf8');
-    assert.match(text, /^body<<EOF_[0-9a-f]{16}\nline one\nline two\nEOF_[0-9a-f]{16}\n$/);
+    assert.match(
+      text,
+      /^body<<EOF_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\nline one\nline two\nEOF_[0-9a-f-]{36}\n$/,
+    );
+  });
+});
+
+describe('CLI flags', () => {
+  const script = join(root, 'scripts/changelog-release-notes.mjs');
+
+  it('rejects --tag together with --from-manifests', () => {
+    const result = spawnSync(process.execPath, [script, '--tag', 'v0.1.0', '--from-manifests'], {
+      encoding: 'utf8',
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /cannot be used together/);
   });
 });

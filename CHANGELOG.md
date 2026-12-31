@@ -76,10 +76,14 @@ builds.
 - Moved the original engineering plan to `docs/archive/`, stopped tracking
   local agent planning files, and added README screenshots, `SECURITY.md`,
   `CONTRIBUTING.md`, issue forms, and a pull request template.
-- The release workflow writes GitHub Release notes from this changelog and
-  uploads `SHA256SUMS` after Linux, macOS (Apple silicon and Intel), and
-  Windows bundles succeed. The README documents how to open unsigned macOS and
-  Windows builds.
+- The release workflow writes GitHub Release notes from this changelog, opens
+  a single draft before the platform matrix runs, and uploads `SHA256SUMS`
+  after Linux, macOS (Apple silicon and Intel), and Windows bundles succeed.
+  The README documents how to open unsigned macOS and Windows builds.
+- Bumped `zbus` to 5.19.2, `zvariant` to 5.15.2, and `field-offset` from the
+  yanked 0.3.7 release to 0.3.8 so `cargo deny check` clears
+  RUSTSEC-2026-0724, RUSTSEC-2026-0740, RUSTSEC-2026-0741, and the
+  yanked-crate error.
 
 ### Fixed
 

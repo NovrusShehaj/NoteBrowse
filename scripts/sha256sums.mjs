@@ -7,8 +7,10 @@
  *   node scripts/sha256sums.mjs <dir> --output SHA256SUMS
  */
 import { createHash } from 'node:crypto';
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { readdir, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 
 const SKIP_NAMES = new Set(['SHA256SUMS', 'SHA256SUMS.txt']);
@@ -17,9 +19,21 @@ export function sha256(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
 }
 
+export async function sha256File(path) {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(path), hash);
+  return hash.digest('hex');
+}
+
+function compareNames(a, b) {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
 export function formatSha256Sums(entries) {
   const lines = [...entries]
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort((a, b) => compareNames(a.name, b.name))
     .map(({ hash, name }) => `${hash}  ${name}`);
   if (lines.length === 0) {
     throw new Error('no files to hash');
@@ -44,8 +58,7 @@ export async function writeSha256Sums(dir, outputPath) {
   const files = await collectFiles(dir);
   const entries = [];
   for (const file of files) {
-    const buffer = await readFile(file.path);
-    entries.push({ name: file.name, hash: sha256(buffer) });
+    entries.push({ name: file.name, hash: await sha256File(file.path) });
   }
   const text = formatSha256Sums(entries);
   if (outputPath) await writeFile(outputPath, text);

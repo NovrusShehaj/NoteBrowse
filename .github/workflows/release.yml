@@ -105,9 +105,52 @@ jobs:
           tool: cargo-deny
       - run: cargo deny check
 
+  # One draft, created after verify and before the platform matrix, so the four
+  # bundle jobs cannot race two drafts for the same tag. SHA256SUMS would then
+  # hash only one of them. Pass the REST numeric id (`databaseId`), not the
+  # GraphQL node `id` — tauri-action's `releaseId` is `Number(input)`.
+  create-release:
+    name: Create draft release
+    needs: verify
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    outputs:
+      releaseId: ${{ steps.create.outputs.releaseId }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Create or reuse one draft release
+        id: create
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          command -v gh >/dev/null || {
+            echo "::error::The GitHub CLI (gh) is required to create the draft release."
+            exit 1
+          }
+          node scripts/changelog-release-notes.mjs --tag "$RELEASE_TAG" --output release-notes.md
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --title "NoteBrowse ${RELEASE_TAG}" --notes-file release-notes.md --draft
+          else
+            gh release create "$RELEASE_TAG" --title "NoteBrowse ${RELEASE_TAG}" --notes-file release-notes.md --draft
+          fi
+          release_id="$(gh release view "$RELEASE_TAG" --json databaseId --jq .databaseId)"
+          if ! [[ "$release_id" =~ ^[0-9]+$ ]]; then
+            echo "::error::Expected a numeric GitHub release databaseId for ${RELEASE_TAG}, got: ${release_id}"
+            exit 1
+          fi
+          echo "releaseId=${release_id}" >> "$GITHUB_OUTPUT"
+
   bundle:
     name: Bundle (${{ matrix.label }})
-    needs: verify
+    needs: create-release
     runs-on: ${{ (matrix.os == 'ubuntu-latest' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && vars.CI_RUNS_ON) || matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -171,13 +214,6 @@ jobs:
         shell: bash
         run: bash scripts/build-sidecar.sh ${{ matrix.target }}
 
-      - name: Release notes from CHANGELOG
-        id: notes
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        run: node scripts/changelog-release-notes.mjs --tag "$RELEASE_TAG" --github-output
-
       - name: Bundle the app
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
@@ -186,7 +222,9 @@ jobs:
           projectPath: apps/desktop
           tagName: ${{ github.event.inputs.tag || github.ref_name }}
           releaseName: 'NoteBrowse ${{ github.event.inputs.tag || github.ref_name }}'
-          releaseBody: ${{ steps.notes.outputs.body }}
+          # Numeric REST id from create-release. With this set, tauri-action
+          # uploads into that draft and does not create another release.
+          releaseId: ${{ needs.create-release.outputs.releaseId }}
           releaseDraft: true
           prerelease: false
           uploadUpdaterJson: false
@@ -207,13 +245,11 @@ jobs:
           if-no-files-found: error
 
   # Hash the installers that actually landed on the draft GitHub Release, then
-  # attach SHA256SUMS. Notes were already taken from CHANGELOG.md; this job
-  # rewrites the body so the published draft still matches the tagged commit
-  # after every platform has uploaded.
+  # attach SHA256SUMS. Notes were written when the draft was created.
   checksums:
     name: SHA256SUMS
     needs: bundle
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -238,8 +274,11 @@ jobs:
           echo "Release assets:"
           ls -la release-assets
           count="$(find release-assets -maxdepth 1 -type f ! -name 'SHA256SUMS' ! -name 'SHA256SUMS.txt' | wc -l)"
-          if [ "$count" -eq 0 ]; then
-            echo "::error::Draft $RELEASE_TAG has no installer assets to hash."
+          # Four matrix entries (Linux, macOS arm64, macOS x86_64, Windows).
+          # Each can upload more than one installer; fewer than four files
+          # means a platform never landed on this draft.
+          if [ "$count" -lt 4 ]; then
+            echo "::error::Draft $RELEASE_TAG has $count installer file(s); expected at least 4 (one per platform matrix entry)."
             exit 1
           fi
       - name: Write SHA256SUMS
@@ -251,9 +290,8 @@ jobs:
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          node scripts/changelog-release-notes.mjs --tag "$RELEASE_TAG" --output release-notes.md
           gh release upload "$RELEASE_TAG" SHA256SUMS --clobber
-          gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft
+          gh release edit "$RELEASE_TAG" --draft
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: SHA256SUMS

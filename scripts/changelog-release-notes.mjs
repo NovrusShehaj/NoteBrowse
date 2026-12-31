@@ -9,9 +9,13 @@
  *   node scripts/changelog-release-notes.mjs --from-manifests
  *   node scripts/changelog-release-notes.mjs --tag v0.1.0 --output notes.md
  *   node scripts/changelog-release-notes.mjs --tag v0.1.0 --github-output
+ *
+ * `--tag` and `--from-manifests` are mutually exclusive. A prerelease tag such
+ * as v0.2.0-rc.1 needs its own `## [0.2.0-rc.1]` heading; it does not fall
+ * back to Unreleased or to the matching X.Y.Z section.
  */
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -57,7 +61,9 @@ export function extractChangelogSection(markdown, version) {
   const heading = new RegExp(`^## \\[${escaped}\\](?:\\s+-\\s+\\d{4}-\\d{2}-\\d{2})?\\s*$`, 'm');
   const match = heading.exec(markdown);
   if (!match) {
-    throw new Error(`CHANGELOG.md has no section for [${version}]`);
+    throw new Error(
+      `CHANGELOG.md has no section for [${version}]. Expected a heading \`## [${version}]\` or \`## [${version}] - YYYY-MM-DD\` (hyphen-minus, not an em dash). A prerelease tag needs its own heading of that form; it does not fall back to Unreleased.`,
+    );
   }
   const rest = markdown.slice(match.index + match[0].length);
   const next = /^## \[/m.exec(rest);
@@ -86,7 +92,7 @@ export function writeGitHubOutput(name, value, outputPath = process.env.GITHUB_O
   if (!outputPath) {
     throw new Error('GITHUB_OUTPUT is not set');
   }
-  const delim = `EOF_${createHash('sha256').update(String(value)).digest('hex').slice(0, 16)}`;
+  const delim = `EOF_${randomUUID()}`;
   appendFileSync(outputPath, `${name}<<${delim}\n${value}\n${delim}\n`);
 }
 
@@ -157,6 +163,9 @@ function main(argv = process.argv.slice(2)) {
   node scripts/changelog-release-notes.mjs --tag v0.1.0 --output notes.md
   node scripts/changelog-release-notes.mjs --tag v0.1.0 --github-output`);
     return;
+  }
+  if (options.fromManifests && options.tag) {
+    fail('--from-manifests and --tag cannot be used together');
   }
 
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');

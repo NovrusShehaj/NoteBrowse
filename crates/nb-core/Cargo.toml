@@ -26,8 +26,11 @@ globset = "0.4.19"
 # (RUSTSEC-2026-0235).
 lightningcss = { version = "1.0.0-alpha.72", default-features = false }
 lol_html = "3.0.3"
-notify = "8.2.0"
-notify-debouncer-full = "0.6.0"
+# 0.8 requires notify ^9.0.0. Bumping either crate alone pulls two notify
+# versions into the graph and the watcher fails to compile. Types are taken
+# from notify_debouncer_full::notify so they stay on one version.
+notify = "9.0.1"
+notify-debouncer-full = "0.8.0"
 percent-encoding = "2.3.2"
 rusqlite = { version = "0.41.0", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -43,7 +46,7 @@ trash = "5.2.3"
 ts-rs = { version = "12.0.1", features = ["serde-compat", "uuid-impl"], optional = true }
 unicode-normalization = "0.1.25"
 uuid = { version = "1.20.0", features = ["v4", "serde"] }
-walkdir = "2.5.0"
+walkdir = "3.1.1"
 
 [dev-dependencies]
 criterion = { version = "0.7.0", features = ["html_reports"] }

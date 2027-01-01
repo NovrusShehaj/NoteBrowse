@@ -242,7 +242,10 @@ pub fn walk_files(
         if root.resolve(&rel).is_err() {
             continue;
         }
-        if let Ok(md) = entry.metadata() {
+        // walkdir 3's DirEntry::metadata() is walkdir::Metadata, not
+        // std::fs::Metadata. Query the path so the public callback type stays
+        // on the standard library.
+        if let Ok(md) = std::fs::metadata(entry.path()) {
             on_file(&rel, &md);
             count += 1;
         }

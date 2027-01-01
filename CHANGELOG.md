@@ -92,6 +92,19 @@ All notable changes to NoteBrowse are recorded here. The format follows
 
 ### Security
 
+- Replaced yanked `field-offset` 0.3.7 with 0.3.8. gtk 0.19 (via Tauri on
+  Linux) takes `^0.3`; 0.3.2–0.3.7 were yanked on 2026-12-27 after a soundness
+  fix: `FieldOffset<T, U>` is invariant in both parameters again so safe code
+  cannot write a reference into a field that outlives it. gtk only reads the
+  byte offset of template children and does not call `apply_mut`.
+- Bumped the transitive `zbus` and `zbus_macros` lockfile pins from 5.19.0 to
+  5.19.2, `zvariant` from 5.15.1 to 5.15.2, and `zvariant_utils` from 4.2.0 to
+  4.2.1. This remediates
+  [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)
+  ([GHSA-pw6x-mf6v-82h4](https://github.com/z-galaxy/zbus/security/advisories/GHSA-pw6x-mf6v-82h4)),
+  [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740), and
+  [RUSTSEC-2026-0741](https://rustsec.org/advisories/RUSTSEC-2026-0741). Pulled
+  in through `tauri-plugin-opener`.
 - Folder `_note.css` stylesheets now force a confirmation in every agent mode,
   like `_note.tailwind.css`, because both can change how notes and diffs are
   displayed.

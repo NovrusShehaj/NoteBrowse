@@ -17,7 +17,7 @@ name = "notebrowse-mcp"
 path = "src/main.rs"
 
 [dependencies]
-dirs = "6.0.0"
+dirs = "7.0.0"
 anyhow = "1.0.104"
 clap = { version = "4.5.61", features = ["derive"] }
 nb-core.workspace = true

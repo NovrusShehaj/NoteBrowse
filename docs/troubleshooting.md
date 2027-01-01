@@ -1,5 +1,27 @@
 # Troubleshooting
 
+## macOS says NoteBrowse is damaged or cannot be opened
+
+The release builds are not notarised. On macOS 15 Sequoia and later, try to
+open the app once, then use **System Settings → Privacy & Security → Open
+Anyway**. On earlier macOS, Control-click the app and choose **Open**. You can
+also remove the quarantine flag after you have checked `SHA256SUMS`:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/NoteBrowse.app
+```
+
+See [Opening unsigned builds](../README.md#opening-unsigned-builds). Do not
+disable Gatekeeper.
+
+## Windows SmartScreen or Smart App Control blocks the installer
+
+The installers are not code-signed. On SmartScreen, choose **More info** then
+**Run anyway**. If the downloaded file is blocked, open Properties and check
+**Unblock**. Compare the file's SHA-256 against `SHA256SUMS` on the GitHub
+Release before you run it. See
+[Opening unsigned builds](../README.md#opening-unsigned-builds).
+
 ## The window is blank
 
 Run with `NB_DEVTOOLS=1` and open the console. If you launched

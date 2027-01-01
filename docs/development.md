@@ -111,10 +111,44 @@ The script derives the triple from `rustc -vV` rather than having it typed.
 Releases are cut by pushing a `v*` tag (or dispatching the workflow with an
 existing tag), which runs `.github/workflows/release.yml`: the full quality
 gates (including the browser suite, dependency audit, and generated-artifact
-drift checks), then a bundle per platform into a draft release. The workflow
-runs `scripts/check-versions.mjs --tag`, which checks the tag and every manifest
-(`package.json`, workspace packages, `Cargo.toml`, `tauri.conf.json`) agree on
-the version before anything is built.
+drift checks), then a bundle per platform into a **draft** GitHub Release. The
+workflow checks `scripts/check-versions.mjs --tag` (tag and every manifest
+agree) and `scripts/changelog-release-notes.mjs --tag` (this version has a
+non-empty section in `CHANGELOG.md`). A prerelease tag such as `v0.2.0-rc.1`
+needs its own `## [0.2.0-rc.1]` heading; it does not fall back to Unreleased.
+A `Create draft release` job opens one draft (so the four platform jobs cannot
+race two drafts for the same tag), then each platform uploads into that draft.
+After every bundle succeeds, a checksums job attaches `SHA256SUMS` if at least
+four installer files are present. The workflow does not publish the GitHub
+Release; that last click is manual.
+
+### Cutting the first tagged release (owner)
+
+Do not tag from a pull request. After the release-prep change is on `main`:
+
+1. Confirm `CHANGELOG.md` has a dated `## [0.1.0]` section and that
+   `[Unreleased]` does not still hold those notes. Update the date if you tag
+   on a later day.
+2. `node scripts/check-versions.mjs --tag v0.1.0`
+3. `node scripts/changelog-release-notes.mjs --tag v0.1.0 --check`
+4. Optional: dispatch the Release workflow on a throwaway tag that has a
+   matching `CHANGELOG.md` section, confirm one draft, four platforms, and
+   `SHA256SUMS`, then delete that tag and draft. Do this before `v0.1.0`.
+5. Annotated tag and push, **or** create the tag locally and dispatch the
+   Release workflow with that tag:
+
+   ```bash
+   git tag -a v0.1.0 -m "NoteBrowse 0.1.0"
+   git push origin v0.1.0
+   ```
+
+6. Wait for the Release workflow. It creates a draft with installers and
+   `SHA256SUMS`; it does not publish.
+7. Review the draft on
+   [Releases](https://github.com/NovrusShehaj/NoteBrowse/releases), then publish
+   it in the GitHub UI.
+
+Builds stay unsigned until a later signing/notarization pass.
 
 ## Platform notes
 

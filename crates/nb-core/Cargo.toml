@@ -27,7 +27,7 @@ globset = "0.4.19"
 lightningcss = { version = "1.0.0-alpha.72", default-features = false }
 lol_html = "3.0.3"
 notify = "8.2.0"
-notify-debouncer-full = "0.6.0"
+notify-debouncer-full = "0.8.0"
 percent-encoding = "2.3.2"
 rusqlite = { version = "0.41.0", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
